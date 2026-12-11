@@ -79,6 +79,12 @@ html.dark {
   .border-surface-border\/80 {
     border-color: color-mix(in srgb, var(--surface-border) 80%, transparent);
   }
+  .divide-surface-border > :not([hidden]) ~ :not([hidden]) {
+    border-color: var(--surface-border);
+  }
+  .divide-surface-border\/70 > :not([hidden]) ~ :not([hidden]) {
+    border-color: color-mix(in srgb, var(--surface-border) 70%, transparent);
+  }
 
   .text-ink {
     color: var(--ink);
