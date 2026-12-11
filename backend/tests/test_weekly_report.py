@@ -2,6 +2,7 @@ from services.tasks import _assign_person_keys
 from services.weekly_report import (
     load_recipients,
     match_recipients,
+    report_email,
     select_recipients,
     source_errors,
 )
@@ -20,7 +21,7 @@ _CONFIRMED = [
     "nchapman@coldblock.ca",
     "qstevens@coldblock.ca",
     "slevine@coldblock.ca",
-    "steve@rapid-sci.co.za",
+    "svarty@coldblock.ca",
 ]
 
 
@@ -65,6 +66,24 @@ def test_match_reports_a_recipient_with_no_tasks():
     matched, missing = match_recipients([{"name": "Akash Kapoor", "email": "akapoor@coldblock.ca"}], [])
     assert matched == []
     assert missing == ["akapoor@coldblock.ca"]
+
+
+def test_report_email_uses_the_first_name_and_the_report_counts():
+    subject, body = report_email(
+        {
+            "name": "Jorge Castaño",
+            "email": "jcastano@coldblock.ca",
+            "counts": {"done": 0, "overdue": 0, "due_next_week": 1},
+            "olderOverdue": 10,
+            "noDueDate": 1,
+        }
+    )
+    assert subject == "Your ColdBlock task report — Jorge Castaño"
+    assert "Hi Jorge," in body
+    assert ">0<" in body
+    assert ">1<" in body
+    assert "10 tasks are still open from before this window" in body
+    assert "1 task has no due date" in body
 
 
 def test_source_errors_block_a_partial_report():

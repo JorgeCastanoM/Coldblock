@@ -16,7 +16,7 @@ import {
 } from '../lib/quarterlyReview.js'
 
 const controlClass =
-  'rounded-lg border border-surface-border bg-surface px-2 py-1.5 text-xs text-ink placeholder:text-ink-subtle focus:border-sky-500 focus:outline-none'
+  'rounded-lg border border-surface-border bg-surface px-2 py-1.5 text-[13px] text-ink placeholder:text-ink-subtle focus:border-sky-500 focus:outline-none'
 
 function ownerLabel(deal) {
   return deal.owner?.name ?? deal.owner?.email ?? (deal.owner ? `Owner ${deal.owner.id}` : 'Unassigned')
@@ -30,7 +30,6 @@ function matchesQuery(deal, note, query) {
     deal.country,
     deal.purchase_type,
     deal.deal_type,
-    deal.next_step,
     ownerLabel(deal),
     note?.text,
     ...(deal.expected_products ?? []),
@@ -449,8 +448,8 @@ export default function QuarterlyReviewPage() {
           </button>
         </div>
 
-        {exportError && <p role="alert" className="mb-2 text-xs text-rose-600 dark:text-rose-400">{exportError}</p>}
-        <p className="mb-2 text-[11px] text-ink-subtle">
+        {exportError && <p role="alert" className="mb-2 text-[13px] text-rose-600 dark:text-rose-400">{exportError}</p>}
+        <p className="mb-2 text-xs text-ink-subtle">
           Notes are saved in this browser only
           {noteCount > 0 && ` (${noteCount} ${noteCount === 1 ? 'note' : 'notes'})`} · Included in Excel exports.
         </p>

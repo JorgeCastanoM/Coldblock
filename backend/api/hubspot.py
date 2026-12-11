@@ -21,6 +21,7 @@ _DEAL_PROPERTIES = [
     "closedate",
     "createdate",
     "hs_lastmodifieddate",
+    "notes_last_updated",
     "hubspot_owner_id",
     "hs_next_step",
     # Custom properties backing the Quarterly review sheet's columns (Country,
@@ -206,6 +207,7 @@ _MOCK_DEALS = [
         "currency": "USD",
         "close_date": "2026-11-20T17:00:00Z",
         "create_date": "2026-07-01",
+        "last_activity_date": "2026-11-18T14:30:00Z",
         "owner": {"id": "OWNER-1", "name": "Sample Rep", "email": "rep@coldblock.ca"},
         "items": [
             {"sku": "CB-VALVE-100", "name": "Valve 100", "quantity": 10, "price": 500.0},
@@ -234,6 +236,7 @@ _MOCK_DEALS = [
         "currency": "USD",
         "close_date": "2025-11-15",
         "create_date": "2025-10-01",
+        "last_activity_date": None,
         "owner": {"id": "OWNER-2", "name": "Another Rep", "email": "another@coldblock.ca"},
         "items": [],
         "stage_history": [
@@ -816,6 +819,7 @@ def _normalize_deal(
         "currency": props.get("deal_currency_code") or "USD",
         "close_date": props.get("closedate") or None,
         "create_date": props.get("createdate"),
+        "last_activity_date": props.get("notes_last_updated") or None,
         "owner": owner,
         "items": items,
         "stage_history": stage_history,

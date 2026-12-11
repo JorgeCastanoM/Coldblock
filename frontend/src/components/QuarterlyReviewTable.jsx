@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { STAGE_BY_KEY, STAGE_TONES, closeDateOf, isPastDue } from '../lib/quarterlyReview.js'
 import { sumAmountsByCurrency } from '../lib/format.js'
-import { daysInCurrentStage } from '../lib/deals.js'
+import { daysInCurrentStage, daysSinceLastActivity } from '../lib/deals.js'
 
 const STAGE_ORDER = new Map([...STAGE_BY_KEY.keys()].map((key, index) => [key, index]))
 
@@ -28,11 +28,16 @@ const COLUMNS = [
   { key: 'stage', label: 'Stage', sortValue: ({ stageKey }) => STAGE_ORDER.get(stageKey) ?? null },
   { key: 'days_in_stage', label: 'Days in stage', align: 'right', sortValue: ({ deal }) => daysInCurrentStage(deal) },
   {
+    key: 'days_since_activity',
+    label: 'Days since activity',
+    align: 'right',
+    sortValue: ({ deal }) => daysSinceLastActivity(deal),
+  },
+  {
     key: 'owner',
     label: 'Owner',
     sortValue: ({ deal }) => (deal.owner?.name ?? deal.owner?.email)?.toLowerCase() || null,
   },
-  { key: 'next_step', label: 'HubSpot next step', className: 'min-w-[13rem]' },
   {
     key: 'notes',
     label: 'Notes',
@@ -47,9 +52,9 @@ const COLUMNS = [
 // Each field has its own worksheet column.
 const VISIBLE_COLUMNS = COLUMNS.map((column) => ({
   ...column,
-  width: ({ account: 280, unit: 180, close: 110, transaction: 130, amount: 130,
-    channel: 150, country: 130, application: 160, stage: 230, days_in_stage: 130, owner: 170,
-    next_step: 260, notes: 300 })[column.key],
+  width: ({ account: 280, unit: 180, close: 120, transaction: 135, amount: 135,
+    channel: 155, country: 135, application: 165, stage: 235, days_in_stage: 135,
+    days_since_activity: 155, owner: 175, notes: 300 })[column.key],
 }))
 const SHEET_WIDTH = 44 + VISIBLE_COLUMNS.reduce((total, column) => total + column.width, 0)
 const ZOOM_KEY = 'coldblock-quarterly-sheet-zoom'
@@ -104,7 +109,7 @@ function StagePill({ stageKey, label }) {
   const tone = STAGE_TONES[STAGE_BY_KEY.get(stageKey)?.tone]
   return (
     <span
-      className={`meeting-stage-label inline-flex max-w-full whitespace-normal rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${tone?.pill ?? ''}`}
+      className={`meeting-stage-label inline-flex max-w-full whitespace-normal rounded-full px-2 py-0.5 text-[13px] font-medium ring-1 ring-inset ${tone?.pill ?? ''}`}
       title={label}
     >
       {label}
@@ -119,11 +124,11 @@ function ProductChips({ products }) {
   return (
     <div className="flex flex-wrap gap-1" title={products.join(', ')}>
       {shown.map((product) => (
-        <span key={product} className="rounded bg-ink/[0.05] px-1.5 py-0.5 text-xs font-medium text-ink-muted">
+        <span key={product} className="rounded bg-ink/[0.05] px-1.5 py-0.5 text-[13px] font-medium text-ink-muted">
           {product}
         </span>
       ))}
-      {rest > 0 && <span className="px-0.5 py-0.5 text-xs text-ink-subtle">+{rest}</span>}
+      {rest > 0 && <span className="px-0.5 py-0.5 text-[13px] text-ink-subtle">+{rest}</span>}
     </div>
   )
 }
@@ -140,7 +145,7 @@ function CloseDateCell({ deal, year }) {
   return (
     <span className="flex flex-col leading-tight" title="Still open after its close date — update it in HubSpot">
       <span className="tabular-nums text-amber-700 dark:text-amber-400">{label}</span>
-      <span className="text-[11px] font-medium uppercase tracking-wide text-amber-700/80 dark:text-amber-400/80">
+      <span className="text-xs font-medium uppercase tracking-wide text-amber-700/80 dark:text-amber-400/80">
         Past due
       </span>
     </span>
@@ -193,9 +198,9 @@ function NoteCell({ dealId, note, onSave }) {
         rows={1}
         placeholder="Add a note…"
         aria-label="Note"
-        className="block min-h-[1.75rem] w-full resize-y overflow-auto rounded border border-transparent bg-ink/[0.03] px-1.5 py-1 text-xs text-ink placeholder:text-ink-subtle hover:border-surface-border focus:border-sky-500 focus:bg-surface-raised focus:outline-none"
+        className="block min-h-[1.75rem] w-full resize-y overflow-auto rounded border border-transparent bg-ink/[0.03] px-1.5 py-1 text-[13px] text-ink placeholder:text-ink-subtle hover:border-surface-border focus:border-sky-500 focus:bg-surface-raised focus:outline-none"
       />
-      <p className="empty:hidden mt-0.5 px-1.5 text-[10px] text-ink-subtle">
+      <p className="empty:hidden mt-0.5 px-1.5 text-[11px] text-ink-subtle">
         {status === 'saving' && 'Saving…'}
         {status === 'error' && <span className="text-rose-600 dark:text-rose-400">Couldn’t save on this device</span>}
         {(status === 'saved' || status == null) &&
@@ -239,16 +244,16 @@ function GroupHeader({ group }) {
         className={`border-b border-surface-border p-0 ${warn ? 'bg-amber-500/[0.08]' : 'bg-surface'}`}
       >
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-2 py-1">
-          <span className={`text-sm font-semibold ${warn ? 'text-amber-800 dark:text-amber-300' : 'text-ink'}`}>
+          <span className={`text-[15px] font-semibold ${warn ? 'text-amber-800 dark:text-amber-300' : 'text-ink'}`}>
             {group.title}
           </span>
-          {group.subtitle && <span className="text-xs text-ink-subtle">{group.subtitle}</span>}
+          {group.subtitle && <span className="text-[13px] text-ink-subtle">{group.subtitle}</span>}
           {group.current && (
-            <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+            <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-semibold text-sky-700 dark:text-sky-300">
               Current quarter
             </span>
           )}
-          <span className="text-xs text-ink-muted">
+          <span className="text-[13px] text-ink-muted">
             {group.rows.length} {group.rows.length === 1 ? 'deal' : 'deals'}
             {group.rows.length > 0 && <> · <span className="font-semibold tabular-nums">{compactTotal(total)}</span></>}
           </span>
@@ -261,6 +266,7 @@ function GroupHeader({ group }) {
 function DealRow({ row, year, note, onSaveNote, rowNumber }) {
   const { deal, stageKey } = row
   const daysInStage = daysInCurrentStage(deal)
+  const daysSinceActivity = daysSinceLastActivity(deal)
   const bar = STAGE_TONES[STAGE_BY_KEY.get(stageKey)?.tone]?.bar ?? ''
   const cells = {
     account: (
@@ -271,7 +277,7 @@ function DealRow({ row, year, note, onSaveNote, rowNumber }) {
           {deal.name || 'Untitled deal'}
         </p>
         {deal.company && deal.company !== deal.name && (
-          <p className="mt-0.5 truncate text-xs text-ink-subtle" title={deal.company}>
+          <p className="mt-0.5 truncate text-[13px] text-ink-subtle" title={deal.company}>
             {deal.company}
           </p>
         )}
@@ -286,14 +292,18 @@ function DealRow({ row, year, note, onSaveNote, rowNumber }) {
     application: deal.sectors?.length ? deal.sectors.join(', ') : <span className="text-ink-subtle">—</span>,
     stage: <StagePill stageKey={stageKey} label={deal.stage} />,
     days_in_stage: <span title={daysInStage == null ? 'Stage entry date unavailable' : 'Full days since the latest stage change; creation date used when there is no stage history'}>{daysInStage == null ? '—' : daysInStage.toLocaleString()}</span>,
-    owner: deal.owner?.name ?? deal.owner?.email ?? <span className="text-ink-subtle">Unassigned</span>,
-    next_step: deal.next_step ? (
-      <p className="line-clamp-3 whitespace-pre-line text-xs text-ink-muted" title={deal.next_step}>
-        {deal.next_step}
-      </p>
-    ) : (
-      <span className="text-ink-subtle">—</span>
+    days_since_activity: (
+      <span
+        title={
+          daysSinceActivity == null
+            ? 'No HubSpot activity recorded'
+            : 'Full days since the last HubSpot activity (email, call, meeting, note, or task)'
+        }
+      >
+        {daysSinceActivity == null ? '—' : daysSinceActivity.toLocaleString()}
+      </span>
     ),
+    owner: deal.owner?.name ?? deal.owner?.email ?? <span className="text-ink-subtle">Unassigned</span>,
     notes: <NoteCell dealId={deal.deal_id} note={note} onSave={onSaveNote} />,
   }
 
@@ -303,7 +313,7 @@ function DealRow({ row, year, note, onSaveNote, rowNumber }) {
       {VISIBLE_COLUMNS.map((column) => (
         <td
           key={column.key}
-          className={`sheet-cell relative break-words px-2 py-1.5 text-xs text-ink ${column.key === 'account' ? 'sheet-account' : ''} ${column.align === 'right' ? 'text-right tabular-nums' : ''}`}
+          className={`sheet-cell relative break-words px-2 py-1.5 text-[13px] text-ink ${column.key === 'account' ? 'sheet-account' : ''} ${column.align === 'right' ? 'text-right tabular-nums' : ''}`}
         >
           {cells[column.key]}
         </td>
@@ -355,7 +365,7 @@ export default function QuarterlyReviewTable({ groups, year, sort, onSort, notes
   let rowOffset = 0
   return (
     <div className={`${meetingView ? 'meeting-sheet' : ''} ${maximized ? 'fixed inset-0 z-50' : 'relative min-h-[12rem] min-w-0 flex-1 rounded-lg'} flex flex-col overflow-hidden border border-surface-border bg-surface-raised shadow-panel`}>
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-surface-border bg-surface px-3 py-1.5 text-xs text-ink-muted">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-surface-border bg-surface px-3 py-1.5 text-[13px] text-ink-muted">
         <div className="flex flex-wrap items-center gap-3">
           <span className="font-semibold text-ink">{meetingView ? 'Meeting view' : 'Pipeline worksheet'}</span>
           {meetingView && <span>Row colors follow the current HubSpot stage</span>}
@@ -377,7 +387,7 @@ export default function QuarterlyReviewTable({ groups, year, sort, onSort, notes
               <th className="sheet-row-number" aria-label="Row number">#</th>
               {VISIBLE_COLUMNS.map((column) => (
                 <th key={column.key} scope="col" aria-sort={sort.key === column.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
-                  className={`px-2 text-[11px] font-semibold ${column.key === 'account' ? 'sheet-account' : ''} ${column.align === 'right' ? 'text-right' : ''}`}>
+                  className={`px-2 text-xs font-semibold ${column.key === 'account' ? 'sheet-account' : ''} ${column.align === 'right' ? 'text-right' : ''}`}>
                   <SortHeader column={column} sort={sort} onSort={onSort} />
                 </th>
               ))}
@@ -393,7 +403,7 @@ export default function QuarterlyReviewTable({ groups, year, sort, onSort, notes
         </table>
       </div>
       {meetingView && (
-        <div className="meeting-legend flex shrink-0 flex-wrap items-center gap-3 border-t border-surface-border px-3 py-1.5 text-[11px]" aria-label="Stage color legend">
+        <div className="meeting-legend flex shrink-0 flex-wrap items-center gap-3 border-t border-surface-border px-3 py-1.5 text-xs" aria-label="Stage color legend">
           <span className="meeting-legend-title">STAGE KEY</span>
           {[...STAGE_BY_KEY.values()].map((stage) => {
             const count = groups.reduce((total, group) => total + group.rows.filter((row) => row.stageKey === stage.key).length, 0)
@@ -407,7 +417,7 @@ export default function QuarterlyReviewTable({ groups, year, sort, onSort, notes
           })}
         </div>
       )}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-surface-border bg-surface px-3 py-2 text-xs text-ink-muted">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-surface-border bg-surface px-3 py-2 text-[13px] text-ink-muted">
         <div className="flex items-center gap-4"><span className="border-b-2 border-emerald-500 px-2 py-1 font-semibold text-ink">Pipeline {year}</span><span>{rowCount} deals</span></div>
         <div className="flex items-center gap-2">
           <button type="button" aria-pressed={maximized} onClick={() => setMaximized((value) => !value)} className="rounded border border-surface-border px-2 py-1 hover:bg-ink/[0.05]" title="Press Escape to restore">{maximized ? 'Restore view' : 'Maximize sheet'}</button>

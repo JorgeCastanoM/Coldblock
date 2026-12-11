@@ -357,14 +357,22 @@ class GraphClient:
         }
 
     async def send_pdf(
-        self, *, sender: str, to: str, subject: str, body: str, filename: str, pdf: bytes
+        self,
+        *,
+        sender: str,
+        to: str,
+        subject: str,
+        body: str,
+        filename: str,
+        pdf: bytes,
+        content_type: str = "Text",
     ) -> None:
         """Send one PDF from `sender`. Graph's sendMail answers 202 with an empty
         body, so this does not go through `_request`, which always parses JSON."""
         payload = {
             "message": {
                 "subject": subject,
-                "body": {"contentType": "Text", "content": body},
+                "body": {"contentType": content_type, "content": body},
                 "toRecipients": [{"emailAddress": {"address": to}}],
                 "attachments": [
                     {

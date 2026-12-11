@@ -31,6 +31,7 @@ from services.tasks import build_tasks_report  # noqa: E402
 from services.weekly_report import (  # noqa: E402
     load_recipients,
     match_recipients,
+    report_email,
     report_tasks,
     select_recipients,
     source_errors,
@@ -58,18 +59,13 @@ async def _send(manifest: list[dict]) -> None:
         raise SystemExit("MAIL_FROM is empty. Refusing to send.")
     for item in manifest:
         pdf_path = Path(item["file"])
-        name = item["name"]
-        subject = f"ColdBlock task report — {name}"
-        body = (
-            f"{name},\n\n"
-            "Your ColdBlock task report is attached. It covers the last 7 days "
-            "from HubSpot and Planner, with automated reminders left out.\n"
-        )
+        subject, body = report_email(item)
         await graph_client.send_pdf(
             sender=sender,
             to=item["email"],
             subject=subject,
             body=body,
+            content_type="HTML",
             filename=pdf_path.name,
             pdf=pdf_path.read_bytes(),
         )

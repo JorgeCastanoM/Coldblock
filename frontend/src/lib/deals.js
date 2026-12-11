@@ -33,6 +33,14 @@ export function daysInCurrentStage(deal, now = new Date()) {
   return Math.max(0, Math.floor((now - since) / (24 * 60 * 60 * 1000)))
 }
 
+// Whole days since HubSpot's Last Activity Date (notes_last_updated: email,
+// call, meeting, note, or task logged on the deal).
+export function daysSinceLastActivity(deal, now = new Date()) {
+  const since = parseFishbowlDate(deal.last_activity_date)
+  if (!since) return null
+  return Math.max(0, Math.floor((now - since) / (24 * 60 * 60 * 1000)))
+}
+
 // Two stages state their own expected turnaround right in the label
 // ("expect PO wi 60 days", "close in 30 days") — use those as the threshold.
 // Everything else, including "Active Dialogue", gets a generic default with

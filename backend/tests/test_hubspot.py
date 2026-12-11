@@ -164,6 +164,7 @@ def test_normalize_deal_translates_enum_values_to_labels():
             "expected_product_s_": "CBM;Chiller",
             "deal_country": " Peru ",
             "hs_next_step": "Waiting for contract award\n",
+            "notes_last_updated": "2026-07-10T12:00:00Z",
         },
     }
     result = _normalize_deal(deal, _PIPELINES, [], [], {}, {}, None, None, _PROPERTY_LABELS)
@@ -173,6 +174,7 @@ def test_normalize_deal_translates_enum_values_to_labels():
     assert result["expected_products"] == ["CBM", "Chiller 120V"]
     assert result["country"] == "Peru"
     assert result["next_step"] == "Waiting for contract award"
+    assert result["last_activity_date"] == "2026-07-10T12:00:00Z"
 
 
 def test_normalize_deal_keeps_unknown_enum_value_raw():
@@ -191,6 +193,7 @@ def test_normalize_deal_review_fields_empty_when_unset():
     assert result["deal_type"] is None
     assert result["country"] is None
     assert result["next_step"] is None
+    assert result["last_activity_date"] is None
 
 
 def test_normalize_conference_contact_joins_first_and_last_name():

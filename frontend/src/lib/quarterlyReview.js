@@ -1,5 +1,5 @@
 import { parseFishbowlDate } from './format.js'
-import { daysInCurrentStage } from './deals.js'
+import { daysInCurrentStage, daysSinceLastActivity } from './deals.js'
 
 // The Quarterly review mirrors the commercial manager's Q3/Q4 spreadsheet:
 // open Active Sales Pipeline deals in the three late stages, plus what has
@@ -141,8 +141,8 @@ export function buildReviewCsv(rows, notes) {
     'Application',
     'Stage',
     'Days in stage',
+    'Days since activity',
     'Owner',
-    'HubSpot next step',
     'Notes',
   ]
   const lines = rows.map(({ deal, group }) => {
@@ -161,8 +161,8 @@ export function buildReviewCsv(rows, notes) {
       (deal.sectors ?? []).join(', '),
       deal.stage,
       daysInCurrentStage(deal) ?? '',
+      daysSinceLastActivity(deal) ?? '',
       deal.owner?.name ?? deal.owner?.email ?? '',
-      deal.next_step,
       notes[deal.deal_id]?.text ?? '',
     ]
   })
