@@ -6,6 +6,8 @@ import { DashboardDataProvider } from './context/DashboardDataContext.jsx'
 import { TasksDataProvider } from './context/TasksDataContext.jsx'
 import { ThemeProvider } from './context/ThemeContext.jsx'
 import DealsPage from './pages/DealsPage.jsx'
+import MonthlyReportPage from './pages/MonthlyReportPage.jsx'
+import PostSalePipelinePage from './pages/PostSalePipelinePage.jsx'
 import QuarterlyReviewPage from './pages/QuarterlyReviewPage.jsx'
 import SalesOverviewPage from './pages/SalesOverviewPage.jsx'
 import TaskReportPage from './pages/TaskReportPage.jsx'
@@ -48,6 +50,8 @@ function Shell() {
         <Route path="/sales-overview" element={<Allow section="overview"><SalesOverviewPage /></Allow>} />
         <Route path="/team-performance" element={<Allow section="team"><TeamPerformancePage /></Allow>} />
         <Route path="/quarterly" element={<Allow section="pipeline"><QuarterlyReviewPage /></Allow>} />
+        <Route path="/post-sale" element={<Allow section="pipeline"><PostSalePipelinePage /></Allow>} />
+        <Route path="/monthly-report" element={<Allow section="monthly_report"><MonthlyReportPage /></Allow>} />
         <Route element={<TasksSection />}>
           <Route path="/tasks" element={<Allow section="tasks"><TasksPage /></Allow>} />
           <Route path="/tasks/report" element={<Allow section="tasks"><TaskReportPage /></Allow>} />

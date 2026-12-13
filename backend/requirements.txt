@@ -6,5 +6,6 @@ pydantic-settings
 pyjwt
 tenacity
 python-dotenv
+tzdata
 pytest
 pytest-asyncio

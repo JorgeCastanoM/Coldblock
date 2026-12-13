@@ -1,0 +1,70 @@
+{
+  "sales_pipeline": "Active Sales Pipeline",
+  "default_manager": "Craig West",
+  "po_received_stages": [
+    "ready to ship",
+    "shipped",
+    "trial buyout",
+    "customer received",
+    "installation/technical follow up",
+    "2 week follow up",
+    "monthly followup",
+    "completed"
+  ],
+  "reps": [
+    {
+      "owner_id": "81689721",
+      "name": "Kathy Moffatt",
+      "email": "kmoffatt@coldblock.ca",
+      "manager": "Craig West"
+    },
+    {
+      "owner_id": "693065605",
+      "name": "Quinn Stevens",
+      "email": "qstevens@coldblock.ca",
+      "manager": "Craig West"
+    },
+    {
+      "owner_id": "549851682",
+      "name": "Stephen Varty",
+      "email": "steve@rapid-sci.co.za",
+      "manager": "Craig West"
+    },
+    {
+      "owner_id": "85896236",
+      "name": "Jim Gonis",
+      "email": "jgonis@coldblock.ca",
+      "manager": "Craig West"
+    },
+    {
+      "owner_id": "93019552",
+      "name": "Stacey Levine",
+      "email": "slevine@coldblock.ca",
+      "manager": "Craig West"
+    }
+  ],
+  "default_targets": {
+    "A1": null,
+    "A2_USD": null,
+    "A2_CAD": null,
+    "A3": null,
+    "A4": null,
+    "A5": null,
+    "A6_USD": null,
+    "A6_CAD": null,
+    "B1_USD": null,
+    "B1_CAD": null,
+    "B2_USD": null,
+    "B2_CAD": null,
+    "B3": null,
+    "B4": null,
+    "E1": null,
+    "E2": null,
+    "E3": null,
+    "E4": null,
+    "E5": null,
+    "E6": 100
+  },
+  "targets_by_rep": {},
+  "targets_by_month": {}
+}

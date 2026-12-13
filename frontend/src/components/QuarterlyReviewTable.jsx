@@ -326,7 +326,7 @@ export default function QuarterlyReviewTable({ groups, year, sort, onSort, notes
   const [zoom, setZoom] = useState(initialZoom)
   const [maximized, setMaximized] = useState(false)
   const [meetingView, setMeetingView] = useState(() => {
-    try { return localStorage.getItem('coldblock-quarterly-meeting-view') === 'true' } catch { return false }
+    try { return localStorage.getItem('coldblock-quarterly-meeting-view') !== 'false' } catch { return true }
   })
   const toggleMeetingView = () => {
     const next = !meetingView

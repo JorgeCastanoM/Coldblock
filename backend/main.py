@@ -8,6 +8,7 @@ from auth.routes import router as auth_router
 from core.config import settings
 from core.logging import configure_logging
 from routers.dashboard import router as dashboard_router
+from routers.monthly_report import router as monthly_report_router
 
 configure_logging(settings.log_level)
 
@@ -30,6 +31,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(dashboard_router)
+app.include_router(monthly_report_router)
 
 
 @app.get("/health")

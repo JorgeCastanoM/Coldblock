@@ -54,4 +54,10 @@ export async function getSerialNumbers(sku) {
   return response.data
 }
 
+export async function getMonthlyReport(month) {
+  const params = month ? { month } : {}
+  const response = await client.get('/dashboard/monthly-report', { params })
+  return response.data
+}
+
 export default client

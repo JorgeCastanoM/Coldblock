@@ -43,6 +43,14 @@ class Settings(BaseSettings):
     mail_from: str = ""
 
     dashboard_users: list[DashboardUser] = []
+    # Only these accounts may receive the "monthly_report" section or call
+    # /dashboard/monthly-report endpoints — enforced server-side in addition to
+    # frontend navigation hiding.
+    monthly_report_allowed_users: list[str] = [
+        "craig.west@coldblock.ca",
+        "akapoor@coldblock.ca",
+        "jcastano@coldblock.ca",
+    ]
     jwt_secret: str = ""
     jwt_expire_minutes: int = 720
 

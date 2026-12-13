@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { sectionsFromToken } from './sections.js'
+import { sectionsFromToken, usernameFromToken } from './sections.js'
 import { STORAGE_KEY, login as loginRequest, setUnauthorizedHandler } from '../services/api.js'
 
 const AuthContext = createContext(null)
@@ -25,7 +25,14 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ token, isAuthenticated: Boolean(token), sections: sectionsFromToken(token), login, logout }}
+      value={{
+        token,
+        username: usernameFromToken(token),
+        isAuthenticated: Boolean(token),
+        sections: sectionsFromToken(token),
+        login,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>

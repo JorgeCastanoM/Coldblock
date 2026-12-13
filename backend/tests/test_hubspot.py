@@ -1,4 +1,4 @@
-from api.hubspot import _normalize_conference_contact, _normalize_deal
+from api.hubspot import _is_active_post_sale_deal, _normalize_conference_contact, _normalize_deal
 
 
 _PIPELINES = {
@@ -18,6 +18,10 @@ _PIPELINES = {
                 "order": 7,
             },
             "154790194": {"label": "Closed lost", "is_closed": True, "is_won": False, "order": 8},
+            "1349181552": {"label": "Ready to ship", "is_closed": True, "is_won": True, "order": 9},
+            "1349179276": {"label": "Installation/Technical Follow up", "is_closed": True, "is_won": True, "order": 13},
+            "1349170959": {"label": "Monthly Followup", "is_closed": True, "is_won": True, "order": 15},
+            "1349170960": {"label": "Completed", "is_closed": True, "is_won": True, "order": 16},
         },
     },
 }
@@ -223,3 +227,121 @@ def test_normalize_conference_contact_handles_missing_name_parts():
     row = {"id": "c2", "properties": {"firstname": None, "lastname": None}}
     result = _normalize_conference_contact(row)
     assert result["name"] is None
+
+
+def test_is_active_post_sale_deal_matches_ready_to_ship_through_monthly_followup():
+    ready = {"id": "1", "properties": {"pipeline": "82088336", "dealstage": "1349181552"}}
+    install = {"id": "2", "properties": {"pipeline": "82088336", "dealstage": "1349179276"}}
+    monthly = {"id": "3", "properties": {"pipeline": "82088336", "dealstage": "1349170959"}}
+    completed = {"id": "4", "properties": {"pipeline": "82088336", "dealstage": "1349170960"}}
+    pre_sale = {"id": "5", "properties": {"pipeline": "82088336", "dealstage": "154790192"}}
+
+    assert _is_active_post_sale_deal(ready, _PIPELINES) is True
+    assert _is_active_post_sale_deal(install, _PIPELINES) is True
+    assert _is_active_post_sale_deal(monthly, _PIPELINES) is True
+    assert _is_active_post_sale_deal(completed, _PIPELINES) is False
+    assert _is_active_post_sale_deal(pre_sale, _PIPELINES) is False
+
+
+def test_normalize_deal_includes_post_sale_fields_contacts_and_meetings():
+    deal = {
+        "id": "200",
+        "properties": {
+            "dealname": "Andes Mining CBM",
+            "dealstage": "1349179276",
+            "pipeline": "82088336",
+            "hubspot_owner_id": "10",
+            "onboarding_owner": "20",
+            "notes_last_contacted": "2026-11-20T12:00:00Z",
+            "hs_latest_meeting_activity": "2026-11-18T14:00:00Z",
+            "hs_number_of_overdue_tasks": "3",
+            "installation_date": "2026-12-01",
+            "followup_date": "2026-12-15",
+            "trial_start_date": "2026-11-01",
+            "trial_end_date": "2027-01-30",
+            "shipping_address": " Av. El Derby 250, Lima ",
+        },
+    }
+    owners = {
+        "10": {"name": "Sales Rep", "email": "sales@coldblock.ca"},
+        "20": {"name": "Tech Trainer", "email": "tech@coldblock.ca"},
+    }
+    contacts = {
+        "ct1": {
+            "firstname": "Camila",
+            "lastname": "Rojas",
+            "email": "crojas@andes.pe",
+            "phone": None,
+            "mobilephone": "+51 999 000",
+            "jobtitle": "Lab Manager",
+        },
+        "ct2": {"firstname": None, "lastname": None, "email": None, "phone": None},
+    }
+    meetings = {
+        "m2": {
+            "hs_meeting_title": "Operator Training",
+            "hs_meeting_start_time": "2026-12-20T15:00:00Z",
+            "hs_meeting_outcome": None,
+        },
+        "m1": {
+            "hs_meeting_title": "Kickoff Call",
+            "hs_meeting_start_time": None,
+            "hs_timestamp": "2026-11-18T14:00:00Z",
+            "hs_meeting_outcome": "COMPLETED",
+        },
+    }
+
+    result = _normalize_deal(
+        deal,
+        _PIPELINES,
+        [],
+        [],
+        {},
+        {},
+        None,
+        owners,
+        None,
+        contact_ids=["ct1", "ct2"],
+        meeting_ids=["m2", "m1"],
+        contacts_by_id=contacts,
+        meetings_by_id=meetings,
+    )
+
+    assert result["onboarding_owner"] == {"id": "20", "name": "Tech Trainer", "email": "tech@coldblock.ca"}
+    assert result["last_contacted_date"] == "2026-11-20T12:00:00Z"
+    assert result["last_meeting_date"] == "2026-11-18T14:00:00Z"
+    assert result["overdue_tasks_count"] == 3
+    assert result["installation_date"] == "2026-12-01"
+    assert result["followup_date"] == "2026-12-15"
+    assert result["trial_start_date"] == "2026-11-01"
+    assert result["trial_end_date"] == "2027-01-30"
+    assert result["shipping_address"] == "Av. El Derby 250, Lima"
+    assert result["contacts"] == [
+        {
+            "id": "ct1",
+            "name": "Camila Rojas",
+            "email": "crojas@andes.pe",
+            "phone": "+51 999 000",
+            "job_title": "Lab Manager",
+        }
+    ]
+    assert result["meetings"] == [
+        {"id": "m1", "title": "Kickoff Call", "start_time": "2026-11-18T14:00:00Z", "outcome": "COMPLETED"},
+        {"id": "m2", "title": "Operator Training", "start_time": "2026-12-20T15:00:00Z", "outcome": None},
+    ]
+
+
+def test_normalize_deal_post_sale_fields_default_cleanly_when_absent():
+    deal = {"id": "201", "properties": {"dealstage": "1349181552", "pipeline": "82088336"}}
+    result = _normalize_deal(deal, _PIPELINES, [], [], {}, {})
+    assert result["onboarding_owner"] is None
+    assert result["last_contacted_date"] is None
+    assert result["last_meeting_date"] is None
+    assert result["overdue_tasks_count"] == 0
+    assert result["installation_date"] is None
+    assert result["followup_date"] is None
+    assert result["trial_start_date"] is None
+    assert result["trial_end_date"] is None
+    assert result["shipping_address"] is None
+    assert result["contacts"] == []
+    assert result["meetings"] == []

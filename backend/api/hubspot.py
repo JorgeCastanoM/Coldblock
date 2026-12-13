@@ -3,7 +3,7 @@ import html
 import re
 
 import httpx
-from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from core.config import settings
 
@@ -31,13 +31,47 @@ _DEAL_PROPERTIES = [
     "deal_purchase_type",
     "dealtype",
     "expected_product_s_",
+    # Post-sale pipeline properties (onboarding handoff, training/follow-up
+    # tracking, trial countdown, shipping address, and overdue tasks rollup).
+    "onboarding_owner",
+    "notes_last_contacted",
+    "hs_latest_meeting_activity",
+    "hs_number_of_overdue_tasks",
+    "installation_date",
+    "followup_date",
+    "trial_start_date",
+    "trial_end_date",
+    "shipping_address",
+    # Monthly report fields (lost deal breakdown & competitor/digestion method).
+    "closed_lost_reason",
+    "current_digestion_method",
 ]
+
+# Active post-sale stages in Active Sales Pipeline; contact and meeting batch
+# reads are scoped exclusively to deals here so /dashboard/summary stays fast.
+_POST_SALE_PIPELINE = "Active Sales Pipeline"
+_POST_SALE_STAGES = frozenset(
+    {
+        "ready to ship",
+        "shipped",
+        "customer received",
+        "installation/technical follow up",
+        "2 week follow up",
+        "monthly followup",
+    }
+)
 
 # Enumeration properties whose stored values differ from the labels the CRM
 # shows (verified live: dealtype "Distrib Agent - Sale" is labeled "Agent
 # Purchase", sector "Petrochem" is "Petrochemical"), so they're translated
 # through the property definitions rather than shown raw.
-_DEAL_ENUM_PROPERTIES = ["sector", "deal_purchase_type", "dealtype", "expected_product_s_"]
+_DEAL_ENUM_PROPERTIES = [
+    "sector",
+    "deal_purchase_type",
+    "dealtype",
+    "expected_product_s_",
+    "current_digestion_method",
+]
 
 # HubSpot's batch/read and batch-associations endpoints cap at 100 inputs per
 # request; 100 deals can easily reference more than 100 unique line items.
@@ -250,7 +284,138 @@ _MOCK_DEALS = [
         "deal_type": "Agent Purchase",
         "expected_products": ["2xCBL"],
     },
+    {
+        "deal_id": "DEAL-3",
+        "name": "Andes Mining Lab — CBM System",
+        "company": "Andes Mining Labs",
+        "pipeline": "Active Sales Pipeline",
+        "stage": "Installation/Technical Follow up",
+        "stage_order": 13,
+        "is_closed": True,
+        "is_won": True,
+        "amount": 38500.0,
+        "currency": "USD",
+        "close_date": "2026-10-15T12:00:00Z",
+        "create_date": "2026-08-01",
+        "last_activity_date": "2026-11-28T15:00:00Z",
+        "last_contacted_date": "2026-11-25T15:00:00Z",
+        "last_meeting_date": None,
+        "owner": {"id": "OWNER-1", "name": "Sample Rep", "email": "rep@coldblock.ca"},
+        "onboarding_owner": {"id": "OWNER-2", "name": "Another Rep", "email": "another@coldblock.ca"},
+        "items": [
+            {"sku": "L3CBM001", "name": "CBM Lid Assembly", "quantity": 1, "price": 38500.0},
+        ],
+        "stage_history": [
+            {"stage": "Ready to ship", "stage_order": 9, "changed_at": "2026-10-15T12:00:00Z"},
+            {"stage": "Shipped", "stage_order": 10, "changed_at": "2026-10-22T12:00:00Z"},
+            {"stage": "Installation/Technical Follow up", "stage_order": 13, "changed_at": "2026-11-05T12:00:00Z"},
+        ],
+        "next_step": "Schedule remote operator training session",
+        "country": "Peru",
+        "sectors": ["Mining", "Metals"],
+        "purchase_type": "90 Day Trial",
+        "deal_type": "Direct Purchase",
+        "expected_products": ["CBM"],
+        "installation_date": None,
+        "followup_date": None,
+        "trial_start_date": "2026-11-01",
+        "trial_end_date": "2027-01-30",
+        "shipping_address": "Av. El Derby 250, Lima, Peru",
+        "overdue_tasks_count": 2,
+        "contacts": [
+            {
+                "id": "CONTACT-10",
+                "name": "Camila Rojas",
+                "email": "crojas@andesmining.pe",
+                "phone": "+51 1 555 0199",
+                "job_title": "Lab Manager",
+            }
+        ],
+        "meetings": [],
+    },
+    {
+        "deal_id": "DEAL-4",
+        "name": "Pacific Enviro — CBL Package",
+        "company": "Pacific Enviro Testing",
+        "pipeline": "Active Sales Pipeline",
+        "stage": "Ready to ship",
+        "stage_order": 9,
+        "is_closed": True,
+        "is_won": True,
+        "amount": 52000.0,
+        "currency": "USD",
+        "close_date": "2026-12-01T12:00:00Z",
+        "create_date": "2026-09-10",
+        "last_activity_date": "2026-12-10T16:00:00Z",
+        "last_contacted_date": "2026-12-10T16:00:00Z",
+        "last_meeting_date": "2026-12-09T14:00:00Z",
+        "owner": {"id": "OWNER-1", "name": "Sample Rep", "email": "rep@coldblock.ca"},
+        "onboarding_owner": None,
+        "items": [],
+        "stage_history": [
+            {"stage": "Ready to ship", "stage_order": 9, "changed_at": "2026-12-01T12:00:00Z"},
+        ],
+        "next_step": "Confirm crate pickup and book kickoff call",
+        "country": "Canada",
+        "sectors": ["Environmental"],
+        "purchase_type": "Purchase",
+        "deal_type": "Direct Purchase",
+        "expected_products": ["CBL"],
+        "installation_date": "2026-12-22",
+        "followup_date": None,
+        "trial_start_date": None,
+        "trial_end_date": None,
+        "shipping_address": "410 West Georgia St, Vancouver, BC",
+        "overdue_tasks_count": 0,
+        "contacts": [
+            {
+                "id": "CONTACT-11",
+                "name": "David Chen",
+                "email": "dchen@pacificenviro.ca",
+                "phone": "+1 604-555-0142",
+                "job_title": "Director of Operations",
+            }
+        ],
+        "meetings": [
+            {
+                "id": "MTG-1",
+                "title": "Pre-shipment Installation Prep",
+                "start_time": "2026-12-18T17:00:00Z",
+                "outcome": None,
+            }
+        ],
+    },
 ]
+
+
+def _should_retry_hubspot(exc: BaseException) -> bool:
+    """Retry transient transport, rate-limit (429), and 5xx errors only.
+    Permanent client errors (400/401/403/404, e.g. missing Private App scope)
+    must fail fast instead of burning seconds on retries."""
+    if isinstance(exc, httpx.TransportError):
+        return True
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code == 429 or exc.response.status_code >= 500
+    return False
+
+
+def _format_hubspot_error(exc: Exception) -> str:
+    if isinstance(exc, httpx.HTTPStatusError):
+        status_code = exc.response.status_code
+        try:
+            payload = exc.response.json()
+        except Exception:
+            payload = None
+        if isinstance(payload, dict):
+            scopes: list[str] = []
+            for err in payload.get("errors") or []:
+                scopes.extend((err.get("context") or {}).get("requiredGranularScopes") or [])
+            if scopes:
+                return f"Missing HubSpot scope ({', '.join(scopes)})"
+            if payload.get("message"):
+                return f"HTTP {status_code}: {payload['message']}"
+        return f"HTTP {status_code}"
+    return str(exc) or type(exc).__name__
 
 
 class HubspotClient:
@@ -259,7 +424,7 @@ class HubspotClient:
         self._headers = {"Authorization": f"Bearer {settings.hubspot_api_token}"}
 
     @retry(
-        retry=retry_if_exception_type((httpx.HTTPStatusError, httpx.TransportError)),
+        retry=retry_if_exception(_should_retry_hubspot),
         wait=wait_exponential(multiplier=1, min=1, max=10),
         stop=stop_after_attempt(3),
     )
@@ -269,7 +434,7 @@ class HubspotClient:
         return response.json()
 
     @retry(
-        retry=retry_if_exception_type((httpx.HTTPStatusError, httpx.TransportError)),
+        retry=retry_if_exception(_should_retry_hubspot),
         wait=wait_exponential(multiplier=1, min=1, max=10),
         stop=stop_after_attempt(3),
     )
@@ -279,7 +444,7 @@ class HubspotClient:
         return response.json()
 
     async def get_deal_pipelines(self, client: httpx.AsyncClient) -> dict[str, dict]:
-        """{pipeline_id: {"label": ..., "stages": {stage_id: {"label", "is_closed", "is_won", "order"}}}}"""
+        """{pipeline_id: {"label": ..., "stages": {stage_id: {"label", "is_closed", "is_won", "probability", "order"}}}}"""
         data = await self._get(client, "/crm/v3/pipelines/deals")
         pipelines: dict[str, dict] = {}
         for pipeline in data.get("results", []):
@@ -293,6 +458,7 @@ class HubspotClient:
                         # closed deal at probability 0.0 is lost, not revenue.
                         # Confirmed consistent across all 5 non-archived pipelines.
                         "is_won": float(stage["metadata"].get("probability") or 0) >= 1.0,
+                        "probability": float(stage["metadata"].get("probability") or 0.0),
                         "order": stage["displayOrder"],
                     }
                     for stage in pipeline["stages"]
@@ -376,6 +542,28 @@ class HubspotClient:
             )
         return results
 
+    async def _safe_batch_associations(
+        self, client: httpx.AsyncClient, from_type: str, to_type: str, from_ids: list[str]
+    ) -> dict[str, list[str]]:
+        """Optional association read (e.g. meetings): degrade to empty if a token
+        lacks the object scope instead of failing the whole dashboard snapshot."""
+        try:
+            return await self._batch_associations(client, from_type, to_type, from_ids)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in (401, 403):
+                return {}
+            raise
+
+    async def _safe_batch_read(
+        self, client: httpx.AsyncClient, object_type: str, ids: set[str], properties: list[str]
+    ) -> dict[str, dict]:
+        try:
+            return await self._batch_read(client, object_type, ids, properties)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in (401, 403):
+                return {}
+            raise
+
     async def _batch_stage_history(self, client: httpx.AsyncClient, deal_ids: list[str]) -> dict[str, list[dict]]:
         """{deal_id: [{"stage_id": ..., "changed_at": ...}, ...]} in chronological
         order. HubSpot's search/list endpoints don't support propertiesWithHistory
@@ -436,20 +624,39 @@ class HubspotClient:
 
             deals_raw = await self._search_all_deals(client)
             deal_ids = [deal["id"] for deal in deals_raw]
+            post_sale_deal_ids = [deal["id"] for deal in deals_raw if _is_active_post_sale_deal(deal, pipelines)]
 
-            # These three only depend on deal_ids, not on each other — fetch concurrently.
-            company_assoc, line_item_assoc, stage_history = await asyncio.gather(
+            # These only depend on deal_ids, not on each other — fetch concurrently.
+            # Contacts and meetings are scoped strictly to active post-sale deals
+            # (~55 records) so they finish inside stage_history's existing latency.
+            company_assoc, line_item_assoc, stage_history, contact_assoc, meeting_assoc = await asyncio.gather(
                 self._batch_associations(client, "deals", "companies", deal_ids),
                 self._batch_associations(client, "deals", "line_items", deal_ids),
                 self._batch_stage_history(client, deal_ids),
+                self._batch_associations(client, "deals", "contacts", post_sale_deal_ids),
+                self._safe_batch_associations(client, "deals", "meetings", post_sale_deal_ids),
             )
 
             company_ids = {cid for ids in company_assoc.values() for cid in ids}
             line_item_ids = {lid for ids in line_item_assoc.values() for lid in ids}
+            contact_ids = {cid for ids in contact_assoc.values() for cid in ids}
+            meeting_ids = {mid for ids in meeting_assoc.values() for mid in ids}
 
-            companies_by_id, line_items_by_id = await asyncio.gather(
+            companies_by_id, line_items_by_id, contacts_by_id, meetings_by_id = await asyncio.gather(
                 self._batch_read(client, "companies", company_ids, ["name"]),
                 self._batch_read(client, "line_items", line_item_ids, ["name", "quantity", "price", "hs_sku"]),
+                self._batch_read(
+                    client,
+                    "contacts",
+                    contact_ids,
+                    ["firstname", "lastname", "email", "phone", "mobilephone", "jobtitle"],
+                ),
+                self._safe_batch_read(
+                    client,
+                    "meetings",
+                    meeting_ids,
+                    ["hs_meeting_title", "hs_meeting_start_time", "hs_meeting_outcome", "hs_timestamp"],
+                ),
             )
 
             return [
@@ -463,6 +670,10 @@ class HubspotClient:
                     stage_history.get(deal["id"], []),
                     owners_by_id,
                     property_labels,
+                    contact_assoc.get(deal["id"], []),
+                    meeting_assoc.get(deal["id"], []),
+                    contacts_by_id,
+                    meetings_by_id,
                 )
                 for deal in deals_raw
             ]
@@ -608,6 +819,315 @@ class HubspotClient:
             data = await self._post(client, "/crm/v3/objects/tasks/search", body)
             return int(data.get("total") or 0)
 
+    async def get_owner_directory(self, client: httpx.AsyncClient) -> dict[str, dict]:
+        """Full owner metadata including HubSpot teams (Sales Team, Lab Team, etc.)
+        for both active and archived owners."""
+        directory: dict[str, dict] = {}
+        for archived in (False, True):
+            params: dict = {"limit": 100}
+            if archived:
+                params["archived"] = "true"
+            data = await self._get(client, "/crm/v3/owners/", params=params)
+            for owner in data.get("results", []):
+                owner_id = str(owner["id"])
+                name = " ".join(filter(None, [owner.get("firstName"), owner.get("lastName")])).strip() or None
+                directory[owner_id] = {
+                    "id": owner_id,
+                    "user_id": str(owner["userId"]) if owner.get("userId") is not None else None,
+                    "name": name,
+                    "email": owner.get("email"),
+                    "archived": archived,
+                    "teams": [
+                        {
+                            "id": str(team.get("id") or ""),
+                            "name": team.get("name"),
+                            "primary": bool(team.get("primary")),
+                        }
+                        for team in (owner.get("teams") or [])
+                    ],
+                }
+        return directory
+
+    async def _search_all_objects(
+        self,
+        client: httpx.AsyncClient,
+        object_type: str,
+        filter_groups: list[dict],
+        properties: list[str],
+        sorts: list[dict] | None = None,
+        semaphore: asyncio.Semaphore | None = None,
+    ) -> list[dict]:
+        """Cursor-paginated CRM search with optional concurrency cap to stay
+        within HubSpot's 4–5 req/s search burst limit."""
+        results: list[dict] = []
+        after: str | None = None
+        while True:
+            body: dict = {
+                "filterGroups": filter_groups,
+                "properties": properties,
+                "limit": 100,
+            }
+            if sorts:
+                body["sorts"] = sorts
+            if after:
+                body["after"] = after
+            if semaphore is not None:
+                async with semaphore:
+                    data = await self._post(client, f"/crm/v3/objects/{object_type}/search", body)
+            else:
+                data = await self._post(client, f"/crm/v3/objects/{object_type}/search", body)
+            results.extend(data.get("results", []))
+            after = data.get("paging", {}).get("next", {}).get("after")
+            if not after:
+                return results
+
+    async def get_monthly_report_sources(
+        self,
+        *,
+        month_start_ms: int,
+        month_end_ms: int,
+        quote_windows: list[tuple[int, int]],
+    ) -> dict:
+        """Fetch every HubSpot object needed by the Monthly Sales Report.
+
+        Runs engagement/quote searches concurrently under a tight semaphore and
+        isolates per-object failures (such as a missing `sales-email-read` scope
+        returning 403) so the report still renders with a clear source notice.
+        """
+        if settings.use_mock_data:
+            return _mock_monthly_report_sources(month_start_ms, month_end_ms)
+        if not settings.hubspot_api_token:
+            empty_sources = {
+                key: {"ok": False, "reason": "HUBSPOT_API_TOKEN is not configured"}
+                for key in ("deals", "contacts", "emails", "calls", "meetings", "notes", "quotes")
+            }
+            return {
+                "deals": [],
+                "pipelines": {},
+                "owners": {},
+                "contacts": [],
+                "emails": [],
+                "calls": [],
+                "meetings": [],
+                "notes": [],
+                "quotes": [],
+                "deal_contact_subsectors": {},
+                "sources": empty_sources,
+            }
+
+        month_filter = lambda prop: [
+            {
+                "filters": [
+                    {
+                        "propertyName": prop,
+                        "operator": "BETWEEN",
+                        "value": str(month_start_ms),
+                        "highValue": str(month_end_ms),
+                    }
+                ]
+            }
+        ]
+        quote_filter_groups = [
+            {
+                "filters": [
+                    {
+                        "propertyName": "hs_createdate",
+                        "operator": "BETWEEN",
+                        "value": str(start_ms),
+                        "highValue": str(end_ms),
+                    }
+                ]
+            }
+            for start_ms, end_ms in quote_windows
+        ]
+
+        semaphore = asyncio.Semaphore(3)
+        async with httpx.AsyncClient(timeout=45) as client:
+            (
+                pipelines,
+                owner_directory,
+                property_labels,
+                deals_raw,
+                contacts_res,
+                emails_res,
+                calls_res,
+                meetings_res,
+                notes_res,
+                quotes_res,
+            ) = await asyncio.gather(
+                self.get_deal_pipelines(client),
+                self.get_owner_directory(client),
+                self.get_deal_property_labels(client),
+                self._search_all_deals(client),
+                self._search_all_objects(
+                    client,
+                    "contacts",
+                    month_filter("createdate"),
+                    ["createdate", "hubspot_owner_id", "hs_merged_object_ids"],
+                    semaphore=semaphore,
+                ),
+                self._search_all_objects(
+                    client,
+                    "emails",
+                    month_filter("hs_timestamp"),
+                    ["hs_timestamp", "hubspot_owner_id", "hs_email_direction", "hs_email_status"],
+                    semaphore=semaphore,
+                ),
+                self._search_all_objects(
+                    client,
+                    "calls",
+                    month_filter("hs_timestamp"),
+                    [
+                        "hs_timestamp",
+                        "hubspot_owner_id",
+                        "hs_call_status",
+                        "hs_call_disposition",
+                        "hs_activity_type",
+                        "hs_call_title",
+                        "hs_call_body",
+                        "hs_has_call_notes",
+                        "hs_at_mentioned_owner_ids",
+                        "hs_all_owner_ids",
+                    ],
+                    semaphore=semaphore,
+                ),
+                self._search_all_objects(
+                    client,
+                    "meetings",
+                    month_filter("hs_timestamp"),
+                    [
+                        "hs_timestamp",
+                        "hs_meeting_start_time",
+                        "hubspot_owner_id",
+                        "hs_meeting_outcome",
+                        "hs_activity_type",
+                        "hs_attendee_owner_ids",
+                        "hs_all_attendee_emails",
+                        "hs_meeting_title",
+                        "hs_meeting_body",
+                        "hs_internal_meeting_notes",
+                        "hs_meeting_source",
+                    ],
+                    semaphore=semaphore,
+                ),
+                self._search_all_objects(
+                    client,
+                    "notes",
+                    month_filter("hs_timestamp"),
+                    ["hs_timestamp", "hs_createdate", "hubspot_owner_id", "hs_note_body"],
+                    semaphore=semaphore,
+                ),
+                self._search_all_objects(
+                    client,
+                    "quotes",
+                    quote_filter_groups,
+                    [
+                        "hs_createdate",
+                        "hs_lastmodifieddate",
+                        "hubspot_owner_id",
+                        "hs_status",
+                        "hs_quote_status",
+                        "hs_currency",
+                        "hs_quote_amount",
+                        "hs_sender_email",
+                        "hs_title",
+                    ],
+                    semaphore=semaphore,
+                ),
+                return_exceptions=True,
+            )
+
+            sources: dict[str, dict] = {}
+            if isinstance(pipelines, Exception):
+                raise pipelines
+            if isinstance(owner_directory, Exception):
+                raise owner_directory
+            if isinstance(property_labels, Exception):
+                property_labels = {}
+
+            owners_by_id = {
+                oid: {"name": info["name"], "email": info["email"]}
+                for oid, info in owner_directory.items()
+            }
+
+            deals: list[dict] = []
+            deal_contact_subsectors: dict[str, list[str]] = {}
+            if isinstance(deals_raw, Exception):
+                sources["deals"] = {"ok": False, "reason": _format_hubspot_error(deals_raw)}
+            else:
+                sources["deals"] = {"ok": True}
+                deal_ids = [deal["id"] for deal in deals_raw]
+                company_assoc, stage_history = await asyncio.gather(
+                    self._batch_associations(client, "deals", "companies", deal_ids),
+                    self._batch_stage_history(client, deal_ids),
+                )
+                company_ids = {cid for ids in company_assoc.values() for cid in ids}
+                companies_by_id = await self._batch_read(client, "companies", company_ids, ["name"]) if company_ids else {}
+
+                deals = [
+                    _normalize_deal(
+                        deal,
+                        pipelines,
+                        company_assoc.get(deal["id"], []),
+                        [],
+                        companies_by_id,
+                        {},
+                        stage_history.get(deal["id"], []),
+                        owners_by_id,
+                        property_labels,
+                    )
+                    for deal in deals_raw
+                ]
+
+                # Look up contact subsectors for won deals only so D1 can detect
+                # "Recycling / Black Mass" even though deals.sector lacks that option.
+                won_deal_ids = [d["deal_id"] for d in deals if d.get("is_won") and d.get("deal_id")]
+                if won_deal_ids:
+                    won_contact_assoc = await self._safe_batch_associations(
+                        client, "deals", "contacts", won_deal_ids
+                    )
+                    won_contact_ids = {cid for ids in won_contact_assoc.values() for cid in ids}
+                    if won_contact_ids:
+                        won_contacts = await self._safe_batch_read(
+                            client,
+                            "contacts",
+                            won_contact_ids,
+                            ["subsector_where_contact_is_active", "sectors___forminator"],
+                        )
+                        for did, cids in won_contact_assoc.items():
+                            subsectors: list[str] = []
+                            for cid in cids:
+                                cprops = won_contacts.get(cid) or {}
+                                for field in ("subsector_where_contact_is_active", "sectors___forminator"):
+                                    raw_val = cprops.get(field) or ""
+                                    for part in raw_val.split(";"):
+                                        cleaned = part.strip()
+                                        if cleaned and cleaned not in subsectors:
+                                            subsectors.append(cleaned)
+                            if subsectors:
+                                deal_contact_subsectors[did] = subsectors
+
+            def _unwrap(name: str, result, normalizer):
+                if isinstance(result, Exception):
+                    sources[name] = {"ok": False, "reason": _format_hubspot_error(result)}
+                    return []
+                sources[name] = {"ok": True}
+                return [normalizer(row) for row in result]
+
+            return {
+                "deals": deals,
+                "pipelines": pipelines,
+                "owners": owner_directory,
+                "contacts": _unwrap("contacts", contacts_res, _normalize_monthly_contact),
+                "emails": _unwrap("emails", emails_res, _normalize_monthly_email),
+                "calls": _unwrap("calls", calls_res, _normalize_monthly_call),
+                "meetings": _unwrap("meetings", meetings_res, _normalize_monthly_meeting),
+                "notes": _unwrap("notes", notes_res, _normalize_monthly_note),
+                "quotes": _unwrap("quotes", quotes_res, _normalize_monthly_quote),
+                "deal_contact_subsectors": deal_contact_subsectors,
+                "sources": sources,
+            }
+
     async def get_conference_contacts(self) -> list[dict]:
         if settings.use_mock_data:
             return _MOCK_CONFERENCE_CONTACTS
@@ -745,6 +1265,15 @@ def _normalize_conference_contact(row: dict) -> dict:
     }
 
 
+def _is_active_post_sale_deal(deal: dict, pipelines: dict[str, dict]) -> bool:
+    props = deal.get("properties", {})
+    pipeline_info = pipelines.get(props.get("pipeline"), {})
+    if pipeline_info.get("label") != _POST_SALE_PIPELINE:
+        return False
+    stage_label = pipeline_info.get("stages", {}).get(props.get("dealstage"), {}).get("label", "")
+    return stage_label.lower() in _POST_SALE_STAGES
+
+
 def _normalize_deal(
     deal: dict,
     pipelines: dict[str, dict],
@@ -755,6 +1284,10 @@ def _normalize_deal(
     stage_history_raw: list[dict] | None = None,
     owners_by_id: dict[str, dict] | None = None,
     property_labels: dict[str, dict[str, str]] | None = None,
+    contact_ids: list[str] | None = None,
+    meeting_ids: list[str] | None = None,
+    contacts_by_id: dict[str, dict] | None = None,
+    meetings_by_id: dict[str, dict] | None = None,
 ) -> dict:
     props = deal.get("properties", {})
     labels = property_labels or {}
@@ -777,14 +1310,8 @@ def _normalize_deal(
             company_name = company["name"]
             break
 
-    owner_id = props.get("hubspot_owner_id")
-    owner = None
-    if owner_id:
-        resolved = (owners_by_id or {}).get(owner_id) or {}
-        # Preserve the id even if it didn't resolve (e.g. a since-deleted owner
-        # not covered by either the active or archived owners call) so the
-        # frontend can still group it distinctly from a deal with no owner at all.
-        owner = {"id": owner_id, "name": resolved.get("name"), "email": resolved.get("email")}
+    owner = _person(props.get("hubspot_owner_id"), owners_by_id or {})
+    onboarding_owner = _person(props.get("onboarding_owner"), owners_by_id or {})
 
     items = []
     for item_id in line_item_ids:
@@ -800,6 +1327,53 @@ def _normalize_deal(
             }
         )
 
+    contacts = []
+    for contact_id in contact_ids or []:
+        cprops = (contacts_by_id or {}).get(contact_id)
+        if not cprops:
+            continue
+        name = _contact_name(cprops)
+        email = (cprops.get("email") or "").strip() or None
+        phone = (cprops.get("phone") or cprops.get("mobilephone") or "").strip() or None
+        job_title = (cprops.get("jobtitle") or "").strip() or None
+        if not any([name, email, phone]):
+            continue
+        contacts.append(
+            {
+                "id": contact_id,
+                "name": name,
+                "email": email,
+                "phone": phone,
+                "job_title": job_title,
+            }
+        )
+
+    meetings = []
+    for meeting_id in meeting_ids or []:
+        mprops = (meetings_by_id or {}).get(meeting_id)
+        if not mprops:
+            continue
+        start_time = mprops.get("hs_meeting_start_time") or mprops.get("hs_timestamp") or None
+        title = (mprops.get("hs_meeting_title") or "").strip() or None
+        outcome = (mprops.get("hs_meeting_outcome") or "").strip() or None
+        if not start_time and not title:
+            continue
+        meetings.append(
+            {
+                "id": meeting_id,
+                "title": title,
+                "start_time": start_time,
+                "outcome": outcome,
+            }
+        )
+    meetings.sort(key=lambda m: m.get("start_time") or "")
+
+    raw_overdue = props.get("hs_number_of_overdue_tasks")
+    try:
+        overdue_tasks_count = int(float(raw_overdue)) if raw_overdue not in (None, "") else 0
+    except (TypeError, ValueError):
+        overdue_tasks_count = 0
+
     amount = props.get("amount")
     return {
         "deal_id": deal.get("id"),
@@ -811,6 +1385,7 @@ def _normalize_deal(
         # single status enum), so column order can't be hardcoded on the frontend —
         # it has to come from HubSpot's own displayOrder for this deal's stage.
         "stage_order": stage_info.get("order", 0),
+        "stage_probability": float(stage_info.get("probability", 1.0 if stage_info.get("is_won") else 0.0)),
         "is_closed": stage_info.get("is_closed", False),
         "is_won": stage_info.get("is_won", False),
         "amount": float(amount) if amount not in (None, "") else None,
@@ -820,7 +1395,10 @@ def _normalize_deal(
         "close_date": props.get("closedate") or None,
         "create_date": props.get("createdate"),
         "last_activity_date": props.get("notes_last_updated") or None,
+        "last_contacted_date": props.get("notes_last_contacted") or None,
+        "last_meeting_date": props.get("hs_latest_meeting_activity") or None,
         "owner": owner,
+        "onboarding_owner": onboarding_owner,
         "items": items,
         "stage_history": stage_history,
         "next_step": (props.get("hs_next_step") or "").strip() or None,
@@ -829,6 +1407,18 @@ def _normalize_deal(
         "purchase_type": next(iter(_enum_labels(props.get("deal_purchase_type"), labels.get("deal_purchase_type"))), None),
         "deal_type": next(iter(_enum_labels(props.get("dealtype"), labels.get("dealtype"))), None),
         "expected_products": _enum_labels(props.get("expected_product_s_"), labels.get("expected_product_s_")),
+        "lost_reason": (props.get("closed_lost_reason") or "").strip() or None,
+        "current_digestion_methods": _enum_labels(
+            props.get("current_digestion_method"), labels.get("current_digestion_method")
+        ),
+        "installation_date": props.get("installation_date") or None,
+        "followup_date": props.get("followup_date") or None,
+        "trial_start_date": props.get("trial_start_date") or None,
+        "trial_end_date": props.get("trial_end_date") or None,
+        "shipping_address": (props.get("shipping_address") or "").strip() or None,
+        "overdue_tasks_count": overdue_tasks_count,
+        "contacts": contacts,
+        "meetings": meetings,
     }
 
 
@@ -840,6 +1430,301 @@ def _enum_labels(raw: str | None, value_labels: dict[str, str] | None) -> list[s
         return []
     value_labels = value_labels or {}
     return [value_labels.get(value, value) for value in (part.strip() for part in raw.split(";")) if value]
+
+
+def _split_semicolon(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    return [part.strip() for part in str(raw).split(";") if part.strip()]
+
+
+def _normalize_monthly_contact(row: dict) -> dict:
+    props = row.get("properties") or {}
+    return {
+        "id": row.get("id"),
+        "owner_id": str(props["hubspot_owner_id"]) if props.get("hubspot_owner_id") else None,
+        "create_date": props.get("createdate") or None,
+        "merged_ids": _split_semicolon(props.get("hs_merged_object_ids")),
+    }
+
+
+def _normalize_monthly_email(row: dict) -> dict:
+    props = row.get("properties") or {}
+    return {
+        "id": row.get("id"),
+        "owner_id": str(props["hubspot_owner_id"]) if props.get("hubspot_owner_id") else None,
+        "timestamp": props.get("hs_timestamp") or None,
+        "direction": (props.get("hs_email_direction") or "").upper() or None,
+        "status": (props.get("hs_email_status") or "").upper() or None,
+    }
+
+
+def _normalize_monthly_call(row: dict) -> dict:
+    props = row.get("properties") or {}
+    body = _strip_html(props.get("hs_call_body"))
+    has_notes_flag = str(props.get("hs_has_call_notes") or "").lower() == "true"
+    return {
+        "id": row.get("id"),
+        "owner_id": str(props["hubspot_owner_id"]) if props.get("hubspot_owner_id") else None,
+        "timestamp": props.get("hs_timestamp") or None,
+        "status": (props.get("hs_call_status") or "").upper() or None,
+        "disposition": props.get("hs_call_disposition") or None,
+        "activity_type": (props.get("hs_activity_type") or "").strip() or None,
+        "title": (props.get("hs_call_title") or "").strip() or None,
+        "has_notes": bool(body) or has_notes_flag,
+        "mentioned_owner_ids": _split_semicolon(props.get("hs_at_mentioned_owner_ids")),
+        "all_owner_ids": _split_semicolon(props.get("hs_all_owner_ids")),
+    }
+
+
+def _normalize_monthly_meeting(row: dict) -> dict:
+    props = row.get("properties") or {}
+    body = _strip_html(props.get("hs_meeting_body"))
+    internal_notes = _strip_html(props.get("hs_internal_meeting_notes"))
+    return {
+        "id": row.get("id"),
+        "owner_id": str(props["hubspot_owner_id"]) if props.get("hubspot_owner_id") else None,
+        "timestamp": props.get("hs_meeting_start_time") or props.get("hs_timestamp") or None,
+        "outcome": (props.get("hs_meeting_outcome") or "").upper() or None,
+        "activity_type": (props.get("hs_activity_type") or "").strip() or None,
+        "source": (props.get("hs_meeting_source") or "").upper() or None,
+        "title": (props.get("hs_meeting_title") or "").strip() or None,
+        "attendee_owner_ids": _split_semicolon(props.get("hs_attendee_owner_ids")),
+        "attendee_emails": [e.lower() for e in _split_semicolon(props.get("hs_all_attendee_emails"))],
+        "has_internal_notes": bool(internal_notes),
+        "has_body": bool(body),
+    }
+
+
+def _normalize_monthly_note(row: dict) -> dict:
+    props = row.get("properties") or {}
+    return {
+        "id": row.get("id"),
+        "owner_id": str(props["hubspot_owner_id"]) if props.get("hubspot_owner_id") else None,
+        "timestamp": props.get("hs_timestamp") or props.get("hs_createdate") or None,
+        "has_body": bool(_strip_html(props.get("hs_note_body"))),
+    }
+
+
+def _normalize_monthly_quote(row: dict) -> dict:
+    props = row.get("properties") or {}
+    amount = props.get("hs_quote_amount")
+    return {
+        "id": row.get("id"),
+        "owner_id": str(props["hubspot_owner_id"]) if props.get("hubspot_owner_id") else None,
+        "sender_email": (props.get("hs_sender_email") or "").strip().lower() or None,
+        "create_date": props.get("hs_createdate") or props.get("hs_lastmodifieddate") or None,
+        "status": (props.get("hs_status") or "").upper() or None,
+        "quote_status": (props.get("hs_quote_status") or "").upper() or None,
+        "currency": props.get("hs_currency") or "USD",
+        "amount": float(amount) if amount not in (None, "") else None,
+        "title": (props.get("hs_title") or "").strip() or None,
+    }
+
+
+def _mock_monthly_report_sources(month_start_ms: int, month_end_ms: int) -> dict:
+    """Realistic multi-rep USD+CAD mock dataset used when USE_MOCK_DATA=true."""
+    from datetime import datetime, timedelta, timezone
+
+    start_dt = datetime.fromtimestamp(month_start_ms / 1000, tz=timezone.utc)
+    yr = start_dt.year
+    mo = start_dt.month
+    prev_mo = 12 if mo == 1 else mo - 1
+    prev_yr = yr - 1 if mo == 1 else yr
+    next_mo = 1 if mo == 12 else mo + 1
+    next_yr = yr + 1 if mo == 12 else yr
+
+    def iso(y: int, m: int, d: int) -> str:
+        safe_day = min(d, 28)
+        return f"{y:04d}-{m:02d}-{safe_day:02d}T15:00:00Z"
+
+    pipelines = {
+        "82088336": {
+            "label": "Active Sales Pipeline",
+            "stages": {
+                "154790189": {"label": "Qualified Opportunity - uncontacted", "is_closed": False, "is_won": False, "probability": 0.1, "order": 0},
+                "154790191": {"label": "Active Dialogue", "is_closed": False, "is_won": False, "probability": 0.5, "order": 3},
+                "154790192": {"label": "Confirmed Interest - expect PO wi 60 days", "is_closed": False, "is_won": False, "probability": 0.8, "order": 5},
+                "1391115807": {"label": "In Purchasing - close in 30 days", "is_closed": False, "is_won": False, "probability": 0.9, "order": 6},
+                "216815184": {"label": "Closed Won - sale, trial, subscription", "is_closed": True, "is_won": True, "probability": 1.0, "order": 7},
+                "154790194": {"label": "Closed lost", "is_closed": True, "is_won": False, "probability": 0.0, "order": 8},
+                "1349181552": {"label": "Ready to ship", "is_closed": True, "is_won": True, "probability": 1.0, "order": 9},
+                "1349181553": {"label": "Shipped", "is_closed": True, "is_won": True, "probability": 1.0, "order": 10},
+                "1349170960": {"label": "Completed", "is_closed": True, "is_won": True, "probability": 1.0, "order": 16},
+            },
+        }
+    }
+    owners = {
+        "81689721": {"id": "81689721", "user_id": "81689721", "name": "Kathy Moffatt", "email": "kmoffatt@coldblock.ca", "archived": False, "teams": [{"id": "6544928", "name": "Sales Team", "primary": True}]},
+        "693065605": {"id": "693065605", "user_id": "63207877", "name": "Quinn Stevens", "email": "qstevens@coldblock.ca", "archived": False, "teams": [{"id": "6544928", "name": "Sales Team", "primary": True}]},
+        "549851682": {"id": "549851682", "user_id": "64961580", "name": "Stephen Varty", "email": "steve@rapid-sci.co.za", "archived": False, "teams": [{"id": "6544928", "name": "Sales Team", "primary": True}]},
+        "98295170": {"id": "98295170", "user_id": "25974760", "name": "Craig West", "email": "craig.west@coldblock.ca", "archived": False, "teams": [{"id": "6544928", "name": "Sales Team", "primary": True}]},
+        "141393055": {"id": "141393055", "user_id": "3280986", "name": "Lorie-Anne Doig", "email": "ladoig@coldblock.ca", "archived": False, "teams": [{"id": "6544929", "name": "Lab Team", "primary": True}]},
+        "142256810": {"id": "142256810", "user_id": "28277149", "name": "Matthew Palomba", "email": "mpalomba@coldblock.ca", "archived": False, "teams": [{"id": "6544929", "name": "Lab Team", "primary": True}]},
+    }
+    kathy = {"id": "81689721", "name": "Kathy Moffatt", "email": "kmoffatt@coldblock.ca"}
+    quinn = {"id": "693065605", "name": "Quinn Stevens", "email": "qstevens@coldblock.ca"}
+    stephen = {"id": "549851682", "name": "Stephen Varty", "email": "steve@rapid-sci.co.za"}
+
+    stale_created = (start_dt - timedelta(days=145)).strftime("%Y-%m-%dT12:00:00Z")
+    deals = [
+        {
+            "deal_id": "M-1", "name": "Boreal Assay Services — CBM", "company": "Boreal Assay Services",
+            "pipeline": "Active Sales Pipeline", "stage": "Ready to ship", "stage_order": 9, "stage_probability": 1.0,
+            "is_closed": True, "is_won": True, "amount": 148000.0, "currency": "USD",
+            "close_date": iso(yr, mo, 6), "create_date": iso(yr, mo, 2), "last_activity_date": iso(yr, mo, 7),
+            "owner": kathy, "sectors": ["Mining"], "expected_products": ["CBM"], "purchase_type": "Purchase",
+            "deal_type": "Direct Purchase", "lost_reason": None, "current_digestion_methods": [],
+            "trial_start_date": None,
+            "stage_history": [
+                {"stage": "Closed Won - sale, trial, subscription", "stage_order": 7, "changed_at": iso(yr, mo, 4)},
+                {"stage": "Ready to ship", "stage_order": 9, "changed_at": iso(yr, mo, 6)},
+            ],
+        },
+        {
+            "deal_id": "M-2", "name": "Cobalt Loop Recycling — CBL", "company": "Cobalt Loop Recycling",
+            "pipeline": "Active Sales Pipeline", "stage": "Shipped", "stage_order": 10, "stage_probability": 1.0,
+            "is_closed": True, "is_won": True, "amount": 126500.0, "currency": "CAD",
+            "close_date": iso(yr, mo, 18), "create_date": iso(prev_yr, prev_mo, 12), "last_activity_date": iso(yr, mo, 19),
+            "owner": kathy, "sectors": ["Metals"], "expected_products": ["CBL"], "purchase_type": "Purchase",
+            "deal_type": "Direct Purchase", "lost_reason": None, "current_digestion_methods": [],
+            "trial_start_date": None,
+            "stage_history": [
+                {"stage": "Closed Won - sale, trial, subscription", "stage_order": 7, "changed_at": iso(yr, mo, 15)},
+                {"stage": "Ready to ship", "stage_order": 9, "changed_at": iso(yr, mo, 18)},
+            ],
+        },
+        {
+            "deal_id": "M-3", "name": "Kirkland Geochem — Consumables", "company": "Kirkland Geochem",
+            "pipeline": "Active Sales Pipeline", "stage": "Closed Won - sale, trial, subscription", "stage_order": 7, "stage_probability": 1.0,
+            "is_closed": True, "is_won": True, "amount": 54300.0, "currency": "CAD",
+            "close_date": iso(yr, mo, 21), "create_date": iso(yr, mo, 10), "last_activity_date": iso(yr, mo, 22),
+            "owner": kathy, "sectors": ["Mining"], "expected_products": ["Extra Tubes/Trays/Stands"], "purchase_type": "Purchase",
+            "deal_type": "Direct Purchase", "lost_reason": None, "current_digestion_methods": [],
+            "trial_start_date": None,
+            "stage_history": [
+                {"stage": "Closed Won - sale, trial, subscription", "stage_order": 7, "changed_at": iso(yr, mo, 21)},
+            ],
+        },
+        {
+            "deal_id": "M-4", "name": "Prairie Battery Metals", "company": "Prairie Battery Metals",
+            "pipeline": "Active Sales Pipeline", "stage": "Closed lost", "stage_order": 8, "stage_probability": 0.0,
+            "is_closed": True, "is_won": False, "amount": 132000.0, "currency": "USD",
+            "close_date": iso(yr, mo, 14), "create_date": iso(prev_yr, prev_mo, 5), "last_activity_date": iso(yr, mo, 14),
+            "owner": kathy, "sectors": ["Metals"], "expected_products": ["CBM"], "purchase_type": "Purchase",
+            "deal_type": "Direct Purchase", "lost_reason": "Budget deferred", "current_digestion_methods": ["microwave"],
+            "trial_start_date": None,
+            "stage_history": [
+                {"stage": "Active Dialogue", "stage_order": 3, "changed_at": iso(prev_yr, prev_mo, 5)},
+                {"stage": "Closed lost", "stage_order": 8, "changed_at": iso(yr, mo, 14)},
+            ],
+        },
+        {
+            "deal_id": "M-5", "name": "Atlantic Core Labs", "company": "Atlantic Core Labs",
+            "pipeline": "Active Sales Pipeline", "stage": "Confirmed Interest - expect PO wi 60 days", "stage_order": 5, "stage_probability": 0.8,
+            "is_closed": False, "is_won": False, "amount": 195000.0, "currency": "USD",
+            "close_date": iso(next_yr, next_mo, 15), "create_date": stale_created, "last_activity_date": iso(prev_yr, prev_mo, 12),
+            "owner": kathy, "sectors": ["Mining"], "expected_products": ["2xCBM"], "purchase_type": "90 Day Trial",
+            "deal_type": "Direct Trial", "lost_reason": None, "current_digestion_methods": ["hot block"],
+            "trial_start_date": iso(yr, mo, 5)[:10],
+            "stage_history": [
+                {"stage": "Active Dialogue", "stage_order": 3, "changed_at": stale_created},
+                {"stage": "Confirmed Interest - expect PO wi 60 days", "stage_order": 5, "changed_at": iso(prev_yr, prev_mo, 10)},
+            ],
+        },
+        {
+            "deal_id": "M-6", "name": "Andes Geochem — 2xCBL", "company": "Andes Geochem",
+            "pipeline": "Active Sales Pipeline", "stage": "Completed", "stage_order": 16, "stage_probability": 1.0,
+            "is_closed": True, "is_won": True, "amount": 215000.0, "currency": "USD",
+            "close_date": iso(yr, mo, 11), "create_date": iso(yr, mo, 3), "last_activity_date": iso(yr, mo, 12),
+            "owner": quinn, "sectors": ["Mining"], "expected_products": ["2xCBL"], "purchase_type": "Purchase",
+            "deal_type": "Direct Purchase", "lost_reason": None, "current_digestion_methods": [],
+            "trial_start_date": None,
+            "stage_history": [
+                {"stage": "Closed Won - sale, trial, subscription", "stage_order": 7, "changed_at": iso(yr, mo, 9)},
+                {"stage": "Ready to ship", "stage_order": 9, "changed_at": iso(yr, mo, 11)},
+            ],
+        },
+        {
+            "deal_id": "M-7", "name": "Prior Month Win", "company": "Red Lake Minerals",
+            "pipeline": "Active Sales Pipeline", "stage": "Completed", "stage_order": 16, "stage_probability": 1.0,
+            "is_closed": True, "is_won": True, "amount": 98000.0, "currency": "USD",
+            "close_date": iso(prev_yr, prev_mo, 18), "create_date": iso(prev_yr, prev_mo, 2), "last_activity_date": iso(prev_yr, prev_mo, 18),
+            "owner": kathy, "sectors": ["Mining"], "expected_products": ["CBM"], "purchase_type": "Purchase",
+            "deal_type": "Direct Purchase", "lost_reason": None, "current_digestion_methods": [],
+            "trial_start_date": None,
+            "stage_history": [
+                {"stage": "Ready to ship", "stage_order": 9, "changed_at": iso(prev_yr, prev_mo, 18)},
+            ],
+        },
+        {
+            "deal_id": "M-8", "name": "Last Year Win", "company": "Sudbury Labs",
+            "pipeline": "Active Sales Pipeline", "stage": "Completed", "stage_order": 16, "stage_probability": 1.0,
+            "is_closed": True, "is_won": True, "amount": 112000.0, "currency": "USD",
+            "close_date": iso(yr - 1, mo, 15), "create_date": iso(yr - 1, mo, 1), "last_activity_date": iso(yr - 1, mo, 15),
+            "owner": kathy, "sectors": ["Mining"], "expected_products": ["CBL"], "purchase_type": "Purchase",
+            "deal_type": "Direct Purchase", "lost_reason": None, "current_digestion_methods": [],
+            "trial_start_date": None,
+            "stage_history": [
+                {"stage": "Ready to ship", "stage_order": 9, "changed_at": iso(yr - 1, mo, 15)},
+            ],
+        },
+        {
+            "deal_id": "M-9", "name": "Cape Town Assay Lab", "company": "Cape Town Assay",
+            "pipeline": "Active Sales Pipeline", "stage": "In Purchasing - close in 30 days", "stage_order": 6, "stage_probability": 0.9,
+            "is_closed": False, "is_won": False, "amount": 88000.0, "currency": "USD",
+            "close_date": iso(next_yr, next_mo, 10), "create_date": stale_created, "last_activity_date": iso(yr, mo, 20),
+            "owner": stephen, "sectors": ["Mining"], "expected_products": ["CBS"], "purchase_type": "Purchase",
+            "deal_type": "Agent Purchase", "lost_reason": None, "current_digestion_methods": [],
+            "trial_start_date": None,
+            "stage_history": [
+                {"stage": "In Purchasing - close in 30 days", "stage_order": 6, "changed_at": iso(yr, mo, 10)},
+            ],
+        },
+    ]
+
+    return {
+        "deals": deals,
+        "pipelines": pipelines,
+        "owners": owners,
+        "contacts": [
+            {"id": "C-1", "owner_id": "81689721", "create_date": iso(yr, mo, 3), "merged_ids": []},
+            {"id": "C-2", "owner_id": "81689721", "create_date": iso(yr, mo, 12), "merged_ids": []},
+            {"id": "C-3", "owner_id": "693065605", "create_date": iso(yr, mo, 9), "merged_ids": []},
+            {"id": "C-4", "owner_id": "549851682", "create_date": iso(yr, mo, 17), "merged_ids": []},
+        ],
+        "emails": [
+            {"id": "E-1", "owner_id": "81689721", "timestamp": iso(yr, mo, 4), "direction": "EMAIL", "status": "SENT"},
+            {"id": "E-2", "owner_id": "81689721", "timestamp": iso(yr, mo, 11), "direction": "EMAIL", "status": "SENT"},
+            {"id": "E-3", "owner_id": "693065605", "timestamp": iso(yr, mo, 6), "direction": "EMAIL", "status": "SENT"},
+        ],
+        "calls": [
+            {"id": "CL-1", "owner_id": "81689721", "timestamp": iso(yr, mo, 5), "status": "COMPLETED", "disposition": "f240bbac-87c9-4f6e-bf70-924b57d47db7", "activity_type": "Technical Q&A", "title": "Tech call", "has_notes": True, "mentioned_owner_ids": ["141393055"], "all_owner_ids": ["81689721"]},
+            {"id": "CL-2", "owner_id": "81689721", "timestamp": iso(yr, mo, 16), "status": "COMPLETED", "disposition": "f240bbac-87c9-4f6e-bf70-924b57d47db7", "activity_type": "Follow Up Call", "title": "Follow up", "has_notes": True, "mentioned_owner_ids": [], "all_owner_ids": ["81689721"]},
+            {"id": "CL-3", "owner_id": "549851682", "timestamp": iso(yr, mo, 8), "status": "COMPLETED", "disposition": "f240bbac-87c9-4f6e-bf70-924b57d47db7", "activity_type": "Follow Up Call", "title": "Check-in", "has_notes": False, "mentioned_owner_ids": [], "all_owner_ids": ["549851682"]},
+        ],
+        "meetings": [
+            {"id": "MT-1", "owner_id": "81689721", "timestamp": iso(yr, mo, 6), "outcome": "COMPLETED", "activity_type": "Technical Q&A", "source": "BIDIRECTIONAL_SYNC", "title": "Lab review", "attendee_owner_ids": ["81689721", "141393055"], "attendee_emails": ["ladoig@coldblock.ca"], "has_internal_notes": False, "has_body": True},
+            {"id": "MT-2", "owner_id": "81689721", "timestamp": iso(yr, mo, 20), "outcome": None, "activity_type": None, "source": "BIDIRECTIONAL_SYNC", "title": "Commercial call", "attendee_owner_ids": ["81689721"], "attendee_emails": [], "has_internal_notes": False, "has_body": True},
+            {"id": "MT-3", "owner_id": "693065605", "timestamp": iso(yr, mo, 14), "outcome": None, "activity_type": None, "source": "BIDIRECTIONAL_SYNC", "title": "Demo prep", "attendee_owner_ids": ["693065605", "142256810"], "attendee_emails": ["mpalomba@coldblock.ca"], "has_internal_notes": False, "has_body": True},
+        ],
+        "notes": [
+            {"id": "N-1", "owner_id": "81689721", "timestamp": iso(yr, mo, 6), "has_body": True},
+            {"id": "N-2", "owner_id": "81689721", "timestamp": iso(yr, mo, 16), "has_body": True},
+            {"id": "N-3", "owner_id": "81689721", "timestamp": iso(yr, mo, 20), "has_body": True},
+            {"id": "N-4", "owner_id": "693065605", "timestamp": iso(yr, mo, 14), "has_body": True},
+        ],
+        "quotes": [
+            {"id": "Q-1", "owner_id": "81689721", "sender_email": "kmoffatt@coldblock.ca", "create_date": iso(yr, mo, 4), "status": "APPROVAL_NOT_NEEDED", "quote_status": "PUBLISHED", "currency": "USD", "amount": 148000.0, "title": "Boreal Quote"},
+            {"id": "Q-2", "owner_id": "81689721", "sender_email": "kmoffatt@coldblock.ca", "create_date": iso(prev_yr, prev_mo, 12), "status": "APPROVAL_NOT_NEEDED", "quote_status": "PUBLISHED", "currency": "USD", "amount": 98000.0, "title": "Prior Quote"},
+            {"id": "Q-3", "owner_id": "693065605", "sender_email": "qstevens@coldblock.ca", "create_date": iso(yr, mo, 9), "status": "APPROVAL_NOT_NEEDED", "quote_status": "PUBLISHED", "currency": "USD", "amount": 215000.0, "title": "Andes Quote"},
+        ],
+        "deal_contact_subsectors": {"M-2": ["Recycling / Black Mass"]},
+        "sources": {
+            key: {"ok": True}
+            for key in ("deals", "contacts", "emails", "calls", "meetings", "notes", "quotes")
+        },
+    }
 
 
 hubspot_client = HubspotClient()
