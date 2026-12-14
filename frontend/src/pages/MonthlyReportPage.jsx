@@ -1,5 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AppHeader from '../components/AppHeader.jsx'
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  HashIcon,
+  NoteIcon,
+  PrinterIcon,
+  UploadIcon,
+  UserIcon,
+  segmentedButtonClass,
+  segmentedTrackClass,
+  selectControlClass,
+} from '../components/ToolbarIcons.jsx'
 import RepReportSheet from '../components/monthly-report/RepReportSheet.jsx'
 import TeamSummarySheet from '../components/monthly-report/TeamSummarySheet.jsx'
 import {
@@ -10,6 +23,13 @@ import {
   saveMonthDraft,
 } from '../lib/monthlyReportDraft.js'
 import { getMonthlyReport } from '../services/api.js'
+
+function shiftMonth(ym, delta) {
+  const [y, m] = String(ym || '').split('-').map(Number)
+  if (!y || !m) return ym
+  const d = new Date(y, m - 1 + delta, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
 
 function Skeleton() {
   return (
@@ -148,137 +168,167 @@ export default function MonthlyReportPage() {
       />
 
       <div className="mx-auto max-w-5xl print:max-w-none">
-        {/* Controls bar (hidden on print) */}
-        <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-surface-border bg-surface-raised p-4 shadow-panel print:hidden">
-          <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">Month</span>
-            <input
-              type="month"
-              value={month}
-              onChange={(e) => e.target.value && setMonth(e.target.value)}
-              className="rounded-lg border border-surface-border bg-surface px-3 py-1.5 text-sm text-ink focus:border-sky-500 focus:outline-none"
-            />
-          </label>
-
-          <div className="flex flex-col gap-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">View</span>
-            <div className="inline-flex rounded-lg border border-surface-border bg-surface p-0.5 text-sm">
-              {[
-                { key: 'rep', label: 'Rep report' },
-                { key: 'team', label: 'Team summary' },
-                { key: 'pack', label: 'Full pack (PDF)' },
-              ].map((opt) => (
+        {/* Unified 2-tier controls bar (hidden on print) */}
+        <section
+          aria-label="Monthly report controls"
+          className="mb-4 overflow-hidden rounded-xl border border-surface-border bg-surface-raised shadow-panel print:hidden"
+        >
+          {/* Row 1: Period stepper, View switcher, Sales rep selector, Currency toggle & Print/PDF */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Month stepper */}
+              <div className="inline-flex h-8 items-center rounded-lg border border-surface-border bg-surface/70 p-0.5">
                 <button
-                  key={opt.key}
                   type="button"
-                  onClick={() => setView(opt.key)}
-                  className={`rounded-md px-3 py-1 font-medium transition-colors ${
-                    view === opt.key
-                      ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
-                      : 'text-ink-muted hover:text-ink'
-                  }`}
+                  onClick={() => setMonth((m) => shiftMonth(m, -1))}
+                  aria-label="Previous month"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-raised hover:text-ink"
                 >
-                  {opt.label}
+                  <ChevronLeftIcon />
                 </button>
-              ))}
-            </div>
-          </div>
+                <input
+                  type="month"
+                  value={month}
+                  aria-label="Report month"
+                  onChange={(e) => e.target.value && setMonth(e.target.value)}
+                  className="h-7 cursor-pointer rounded-md bg-transparent px-1.5 text-xs font-semibold tabular-nums text-ink focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMonth((m) => shiftMonth(m, 1))}
+                  aria-label="Next month"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-raised hover:text-ink"
+                >
+                  <ChevronRightIcon />
+                </button>
+              </div>
 
-          {view === 'rep' && report?.reps?.length > 0 && (
-            <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">Sales rep</span>
-              <select
-                value={selectedRep?.repId ?? ''}
-                onChange={(e) => setSelectedRepId(e.target.value)}
-                className="rounded-lg border border-surface-border bg-surface px-3 py-1.5 text-sm text-ink focus:border-sky-500 focus:outline-none"
-              >
-                {report.reps.map((r) => (
-                  <option key={r.repId} value={r.repId}>
-                    {r.meta.rep}
-                  </option>
+              {/* View segmented control */}
+              <div role="tablist" aria-label="Report view" className={segmentedTrackClass}>
+                {[
+                  { key: 'rep', label: 'Rep report' },
+                  { key: 'team', label: 'Team summary' },
+                  { key: 'pack', label: 'Full pack (PDF)' },
+                ].map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={view === opt.key}
+                    onClick={() => setView(opt.key)}
+                    className={segmentedButtonClass(view === opt.key)}
+                  >
+                    {opt.label}
+                  </button>
                 ))}
-              </select>
-            </label>
-          )}
+              </div>
 
-          <div className="flex flex-col gap-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">Charts</span>
-            <div className="inline-flex rounded-lg border border-surface-border bg-surface p-0.5 text-xs">
-              {['USD', 'CAD'].map((curr) => (
-                <button
-                  key={curr}
-                  type="button"
-                  onClick={() => setChartCurrency(curr)}
-                  className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${
-                    chartCurrency === curr
-                      ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
-                      : 'text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {curr}
-                </button>
-              ))}
+              {view === 'rep' && report?.reps?.length > 0 && (
+                <div className="relative">
+                  <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+                    <UserIcon />
+                  </span>
+                  <select
+                    aria-label="Sales rep"
+                    value={selectedRep?.repId ?? ''}
+                    onChange={(e) => setSelectedRepId(e.target.value)}
+                    className={selectControlClass(false, true)}
+                  >
+                    {report.reps.map((r) => (
+                      <option key={r.repId} value={r.repId}>
+                        {r.meta.rep}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div role="group" aria-label="Chart currency" className={segmentedTrackClass}>
+                {['USD', 'CAD'].map((curr) => (
+                  <button
+                    key={curr}
+                    type="button"
+                    aria-pressed={chartCurrency === curr}
+                    onClick={() => setChartCurrency(curr)}
+                    className={segmentedButtonClass(chartCurrency === curr)}
+                  >
+                    {curr}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                disabled={loading || !report}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#007dc5] px-3 text-xs font-medium text-white shadow-sm transition hover:bg-[#0069a6] focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <PrinterIcon />
+                <span>Print / Save PDF</span>
+              </button>
             </div>
           </div>
 
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowIds((v) => !v)}
-              aria-pressed={showIds}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                showIds
-                  ? 'border-amber-400 bg-amber-200 text-amber-950'
-                  : 'border-surface-border bg-surface text-ink-muted hover:text-ink'
-              }`}
-            >
-              {showIds ? 'Hide field IDs' : 'Show field IDs'}
-            </button>
+          {/* Row 2: Draft persistence info + draft tools & Field IDs toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-border/60 bg-surface/60 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-subtle">
+              <span className="inline-flex items-center gap-1.5">
+                <NoteIcon />
+                <span>Typed notes, ratings, and sign-offs are saved locally in this browser.</span>
+              </span>
+              {draftMessage && (
+                <span className="rounded-full bg-[#007dc5]/10 px-2 py-0.5 text-[11px] font-medium text-[#007dc5] dark:bg-sky-400/15 dark:text-sky-300">
+                  {draftMessage}
+                </span>
+              )}
+            </div>
 
-            <button
-              type="button"
-              onClick={handleExportDraft}
-              className="rounded-lg border border-surface-border bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted transition hover:text-ink"
-              title="Download typed comments, ratings, and sign-offs as a JSON draft"
-            >
-              Export draft
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowIds((v) => !v)}
+                aria-pressed={showIds}
+                className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
+                  showIds
+                    ? 'border-amber-500/60 bg-amber-500/15 text-amber-900 dark:border-amber-400/50 dark:bg-amber-400/20 dark:text-amber-200'
+                    : 'border-surface-border bg-surface-raised text-ink-muted hover:bg-ink/[0.04] hover:text-ink'
+                }`}
+              >
+                <HashIcon />
+                <span>{showIds ? 'Hide field IDs' : 'Field IDs'}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="rounded-lg border border-surface-border bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted transition hover:text-ink"
-              title="Load a shared Monthly Report draft JSON"
-            >
-              Import draft
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json"
-              onChange={handleImportDraft}
-              className="hidden"
-            />
+              <button
+                type="button"
+                onClick={handleExportDraft}
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-surface-border bg-surface-raised px-2.5 text-xs font-medium text-ink-muted transition hover:bg-ink/[0.04] hover:text-ink"
+                title="Download typed comments, ratings, and sign-offs as a JSON draft"
+              >
+                <DownloadIcon />
+                <span>Export draft</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => window.print()}
-              disabled={loading || !report}
-              className="rounded-lg bg-[#007dc5] px-4 py-1.5 text-sm font-medium text-white transition hover:bg-[#0068a5] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Print / Save PDF
-            </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-surface-border bg-surface-raised px-2.5 text-xs font-medium text-ink-muted transition hover:bg-ink/[0.04] hover:text-ink"
+                title="Load a shared Monthly Report draft JSON"
+              >
+                <UploadIcon />
+                <span>Import draft</span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json"
+                onChange={handleImportDraft}
+                className="hidden"
+              />
+            </div>
           </div>
-        </div>
-
-        {/* Stateless draft note & feedback (hidden on print) */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-ink-subtle print:hidden">
-          <span>
-            Restricted view (Craig West · Akash Kapoor · Jorge Castaño). Typed notes, ratings, and sign-offs are saved
-            locally in this browser until shared database storage is added.
-          </span>
-          {draftMessage && <span className="font-medium text-sky-700 dark:text-sky-300">{draftMessage}</span>}
-        </div>
+        </section>
 
         {error && (
           <div className="mb-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300 print:hidden">

@@ -2,7 +2,8 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from api.fishbowl import fishbowl_client
-from auth.dependencies import verify_token
+from api.hubspot import hubspot_client
+from auth.dependencies import require_executive_access, verify_token
 from core.config import settings
 from services.data_engine import FINISHED_SKUS, build_dashboard_snapshot
 from services.tasks import build_tasks_report
@@ -43,6 +44,22 @@ async def get_tasks(window: str = "actionable") -> dict:
             detail="window must be 'actionable' or 'all'",
         )
     return await build_tasks_report(window)
+
+
+@router.get("/qualified-leads", dependencies=[Depends(require_executive_access)])
+async def get_qualified_leads() -> dict:
+    """Engaged Targets (SQL) and current-year conference leads with no HubSpot Deal yet.
+
+    Lazy-loaded only when the secondary sub-view of Qualified Opportunities is opened,
+    and restricted strictly to Craig West, Akash Kapoor, and Jorge Castaño.
+    """
+    try:
+        return await hubspot_client.get_qualified_contacts_without_deals()
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"HubSpot request failed: {exc}",
+        ) from exc
 
 
 @router.get("/serials/{sku}")

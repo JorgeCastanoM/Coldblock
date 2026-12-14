@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import BoardScroller from './BoardScroller.jsx'
+import { CloseIcon, LayersIcon, SearchIcon, SortIcon, selectControlClass } from './ToolbarIcons.jsx'
 import { daysInCurrentStage, stageAgingSeverity } from '../lib/deals.js'
 import { formatMultiCurrency, parseFishbowlDate, sumAmountsByCurrency } from '../lib/format.js'
 
@@ -25,9 +26,6 @@ const SORT_OPTIONS = [
   { value: 'name_asc', label: 'Name (A → Z)' },
   { value: 'days_in_stage_desc', label: 'Longest in stage' },
 ]
-
-const controlClass =
-  'rounded-lg border border-surface-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:border-sky-500 focus:outline-none'
 
 function formatCurrency(value, currency) {
   if (value == null) return null
@@ -175,77 +173,122 @@ export default function DealBoard({ deals }) {
     return [...byStage.values()].sort((a, b) => a.order - b.order)
   }, [filteredDeals])
 
-  const hasActiveFilters = query.trim() !== '' || pipelineFilter !== 'all' || showClosed
+  const hasActiveFilters = query.trim() !== '' || pipelineFilter !== 'all' || showClosed || sort !== 'modified_desc'
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-surface-border bg-surface-raised shadow-panel p-4">
-        <label className="flex min-w-48 flex-1 flex-col gap-1.5">
-          <span className="text-xs font-medium uppercase tracking-wide text-ink-subtle">Search</span>
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Deal name or company"
-            className={controlClass}
-          />
-        </label>
+      <section
+        aria-label="Deal filters"
+        className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-surface-border bg-surface-raised px-3 py-2 shadow-panel"
+      >
+        <div className="flex flex-1 flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-64 lg:w-72">
+            <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+              <SearchIcon />
+            </span>
+            <input
+              type="text"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search deal name or company…"
+              aria-label="Search deals"
+              className="h-8 w-full rounded-lg border border-surface-border bg-surface/60 pl-8 pr-7 text-xs text-ink placeholder:text-ink-subtle transition-colors focus:border-[#007dc5] focus:bg-surface-raised focus:outline-none dark:focus:border-sky-400"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="Clear search"
+                className="absolute inset-y-0 right-1.5 my-auto inline-flex h-5 w-5 items-center justify-center rounded-md text-ink-subtle transition hover:bg-ink/[0.05] hover:text-ink"
+              >
+                <CloseIcon />
+              </button>
+            )}
+          </div>
 
-        <label className="flex min-w-48 flex-col gap-1.5">
-          <span className="text-xs font-medium uppercase tracking-wide text-ink-subtle">Pipeline</span>
-          <select
-            value={pipelineFilter}
-            onChange={(event) => setPipelineFilter(event.target.value)}
-            className={controlClass}
-          >
-            <option value="all">All pipelines</option>
-            {pipelineOptions.map((pipeline) => (
-              <option key={pipeline} value={pipeline}>
-                {pipeline}
-              </option>
-            ))}
-          </select>
-        </label>
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+              <LayersIcon />
+            </span>
+            <select
+              value={pipelineFilter}
+              onChange={(event) => setPipelineFilter(event.target.value)}
+              aria-label="Pipeline"
+              className={selectControlClass(pipelineFilter !== 'all', true)}
+            >
+              <option value="all">All pipelines</option>
+              {pipelineOptions.map((pipeline) => (
+                <option key={pipeline} value={pipeline}>
+                  {pipeline}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <label className="flex min-w-44 flex-col gap-1.5">
-          <span className="text-xs font-medium uppercase tracking-wide text-ink-subtle">Sort</span>
-          <select value={sort} onChange={(event) => setSort(event.target.value)} className={controlClass}>
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+              <SortIcon />
+            </span>
+            <select
+              value={sort}
+              onChange={(event) => setSort(event.target.value)}
+              aria-label="Sort deals"
+              className={selectControlClass(sort !== 'modified_desc', true)}
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <label className="flex items-center gap-2 pb-2 text-sm text-ink-muted">
-          <input
-            type="checkbox"
-            checked={showClosed}
-            onChange={(event) => setShowClosed(event.target.checked)}
-            className="h-4 w-4 rounded border-surface-border bg-surface"
-          />
-          Show lost stages
-        </label>
-
-        {hasActiveFilters && (
           <button
             type="button"
-            onClick={() => {
-              setQuery('')
-              setPipelineFilter('all')
-              setShowClosed(false)
-            }}
-            className="rounded-lg border border-surface-border px-3 py-2 text-sm text-ink-muted hover:bg-surface"
+            role="switch"
+            aria-checked={showClosed}
+            onClick={() => setShowClosed((prev) => !prev)}
+            className={`inline-flex h-8 items-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+              showClosed
+                ? 'border-[#007dc5]/50 bg-[#007dc5]/10 text-[#007dc5] dark:border-sky-400/50 dark:bg-sky-400/15 dark:text-sky-300'
+                : 'border-surface-border bg-surface/60 text-ink-muted hover:bg-ink/[0.04] hover:text-ink'
+            }`}
           >
-            Clear filters
+            <span
+              className={`relative inline-flex h-3.5 w-6 shrink-0 rounded-full transition-colors ${
+                showClosed ? 'bg-[#007dc5] dark:bg-sky-400' : 'bg-slate-300 dark:bg-slate-600'
+              }`}
+              aria-hidden="true"
+            >
+              <span
+                className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white shadow-sm transition-all ${
+                  showClosed ? 'left-3' : 'left-0.5'
+                }`}
+              />
+            </span>
+            <span>Lost stages</span>
           </button>
-        )}
 
-        <p className="ml-auto self-center text-sm text-ink-muted">
-          Showing {filteredDeals.length} of {deals.length}
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('')
+                setPipelineFilter('all')
+                setShowClosed(false)
+                setSort('modified_desc')
+              }}
+              className="inline-flex h-8 items-center rounded-lg px-2 text-xs font-medium text-[#007dc5] transition hover:bg-[#007dc5]/10 dark:text-sky-300 dark:hover:bg-sky-400/10"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+
+        <p className="shrink-0 text-xs tabular-nums text-ink-subtle">
+          Showing <span className="font-semibold text-ink">{filteredDeals.length}</span> of {deals.length}
         </p>
-      </div>
+      </section>
 
       {stages.length === 0 ? (
         <div className="rounded-xl border border-surface-border bg-surface-raised shadow-panel p-10 text-center text-sm text-ink-muted">

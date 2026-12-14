@@ -5,6 +5,7 @@ import LineChart from '../components/LineChart.jsx'
 import SalesYearChart from '../components/SalesYearChart.jsx'
 import StalledDeals from '../components/StalledDeals.jsx'
 import StatCard from '../components/StatCard.jsx'
+import { segmentedButtonClass, segmentedTrackClass } from '../components/ToolbarIcons.jsx'
 import { useDashboardData } from '../context/DashboardDataContext.jsx'
 import { daysInCurrentStage, isRevenueStage, stageAgingSeverity } from '../lib/deals.js'
 import {
@@ -34,17 +35,14 @@ const WEEK_OPTIONS = [4, 8, 12, 26, 52]
 // in any one of them moves all three together rather than drifting out of sync.
 function WeeksToggle({ value, onChange }) {
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-lg border border-surface-border bg-surface p-0.5">
+    <div role="group" aria-label="Trend window" className={segmentedTrackClass}>
       {WEEK_OPTIONS.map((weeks) => (
         <button
           key={weeks}
           type="button"
+          aria-pressed={weeks === value}
           onClick={() => onChange(weeks)}
-          className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-            weeks === value
-              ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
-              : 'text-ink-muted hover:bg-ink/[0.05] hover:text-ink'
-          }`}
+          className={segmentedButtonClass(weeks === value)}
         >
           {weeks}W
         </button>

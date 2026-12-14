@@ -5,6 +5,15 @@ import TaskPeopleBoard from '../components/TaskPeopleBoard.jsx'
 import TaskScopePicker from '../components/TaskScopePicker.jsx'
 import TaskSourceFilter, { SourceDot, filterChipClass } from '../components/TaskSourceFilter.jsx'
 import TasksSubNav from '../components/TasksSubNav.jsx'
+import {
+  AlertTriangleIcon,
+  CloseIcon,
+  SearchIcon,
+  SortIcon,
+  segmentedButtonClass,
+  segmentedTrackClass,
+  selectControlClass,
+} from '../components/ToolbarIcons.jsx'
 import { useTasksData } from '../context/TasksDataContext.jsx'
 import {
   AGING_BANDS,
@@ -24,9 +33,6 @@ import {
   scopeName,
   sortPeopleBoard,
 } from '../lib/tasks.js'
-
-const controlClass =
-  'rounded-lg border border-surface-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:border-sky-500 focus:outline-none'
 
 function toneValueClass(tone) {
   if (tone === 'bad') return 'text-red-600 dark:text-red-400'
@@ -166,36 +172,39 @@ export default function TasksPage() {
       ? `Completed in the last ${excluded.completed_lookback_days ?? 30} days`
       : activeMeta.blurb
 
+  const hasPersonFilters = query.trim() !== '' || agingFilter !== 'all' || sort !== 'due_asc'
+
   return (
     <div className="min-h-screen px-6 pb-10">
       <AppHeader title="Tasks" onRefresh={refresh} loading={loading} />
 
       <div className="mx-auto max-w-6xl">
-        <TasksSubNav />
-
         {error && (
-          <div className="mb-5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+          <div className="mb-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-700 dark:text-rose-300">
             {error}
           </div>
         )}
 
         {hubspotFailed && (
-          <div className="mb-5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+          <div className="mb-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-700 dark:text-rose-300">
             HubSpot tasks failed to load: {sources.hubspot.reason}
           </div>
         )}
 
         {plannerOff && !plannerDismissed && (
-          <div className="mb-4 flex items-start justify-between gap-3 text-xs text-ink-subtle">
-            <p>
-              {sources.planner.reason === 'disabled'
-                ? "HubSpot only — Planner isn't connected on this server."
-                : `Planner tasks failed to load: ${sources.planner.reason}`}
+          <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+            <p className="flex min-w-0 items-center gap-2">
+              <AlertTriangleIcon />
+              <span className="truncate">
+                {sources.planner.reason === 'disabled'
+                  ? "HubSpot only — Planner isn't connected on this server."
+                  : `Planner tasks failed to load: ${sources.planner.reason}`}
+              </span>
             </p>
             <button
               type="button"
               onClick={() => setPlannerDismissed(true)}
-              className="shrink-0 font-medium text-ink-muted hover:text-ink"
+              className="shrink-0 rounded-md px-2 py-0.5 font-medium text-amber-800 transition hover:bg-amber-500/15 dark:text-amber-200"
             >
               Dismiss
             </button>
@@ -203,68 +212,170 @@ export default function TasksPage() {
         )}
 
         {loading && !report ? (
-          <TasksSkeleton />
+          <>
+            <TasksSubNav />
+            <TasksSkeleton />
+          </>
         ) : (
           <>
-            <div className="mb-5 flex flex-wrap items-end gap-3 rounded-xl border border-surface-border bg-surface-raised p-4 shadow-panel">
-              <TaskScopePicker
-                scope={scope}
-                scopeLabel={overall ? null : who}
-                people={peopleBoard}
-                bucket={bucket}
-                onChange={selectScope}
-              />
-
-              {!overall && (
-                <label className="flex min-w-48 flex-col gap-1.5">
-                  <span className="text-xs font-medium uppercase tracking-wide text-ink-subtle">Search tasks</span>
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Name or description"
-                    className={controlClass}
+            {/* Unified compact control bar */}
+            <section
+              aria-label="Tasks controls"
+              className="mb-4 rounded-xl border border-surface-border bg-surface-raised shadow-panel"
+            >
+              {/* Row 1: Sub-view tabs, Who / Person picker, Source filter & Range toggle */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <TasksSubNav embedded />
+                  <TaskScopePicker
+                    scope={scope}
+                    scopeLabel={overall ? null : who}
+                    people={peopleBoard}
+                    bucket={bucket}
+                    onChange={selectScope}
                   />
-                </label>
-              )}
+                </div>
 
-              {!overall && (
-                <label className="flex min-w-44 flex-col gap-1.5">
-                  <span className="text-xs font-medium uppercase tracking-wide text-ink-subtle">Sort</span>
-                  <select value={sort} onChange={(event) => setSort(event.target.value)} className={controlClass}>
-                    {TASK_SORT_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {plannerConnected && (
+                    <TaskSourceFilter
+                      value={source}
+                      onChange={setSource}
+                      counts={{ all: personScoped[bucket]?.length ?? 0, ...bucketSplit }}
+                    />
+                  )}
 
-              <div className="ml-auto flex flex-wrap items-end gap-3">
-                {plannerConnected && (
-                  <TaskSourceFilter
-                    value={source}
-                    onChange={setSource}
-                    counts={{ all: personScoped[bucket]?.length ?? 0, ...bucketSplit }}
-                  />
-                )}
-
-                <label className="flex min-w-40 flex-col gap-1.5">
-                  <span className="text-xs font-medium uppercase tracking-wide text-ink-subtle">Range</span>
-                  <select
-                    value={window_}
-                    onChange={(event) => setWindow(event.target.value)}
-                    className={`${controlClass} text-xs`}
-                  >
-                    <option value="actionable">Actionable ({excluded.overdue_lookback_days ?? 90}d)</option>
-                    <option value="all">Everything</option>
-                  </select>
-                </label>
+                  <div role="group" aria-label="Task range" className={segmentedTrackClass}>
+                    <button
+                      type="button"
+                      aria-pressed={window_ === 'actionable'}
+                      onClick={() => setWindow('actionable')}
+                      className={segmentedButtonClass(window_ === 'actionable')}
+                    >
+                      Actionable ({excluded.overdue_lookback_days ?? 90}d)
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={window_ === 'all'}
+                      onClick={() => setWindow('all')}
+                      className={segmentedButtonClass(window_ === 'all')}
+                    >
+                      Everything
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
 
-            <div className={`mb-5 grid grid-cols-1 gap-3 ${tabs.length > 3 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
+              {/* Row 2 (Person view): Aging chips, search tasks, sort & back to team */}
+              {!overall && (
+                <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-b-xl border-t border-surface-border/60 bg-surface/60 px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {bucket === 'overdue' ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setAgingFilter('all')}
+                          aria-pressed={agingFilter === 'all'}
+                          className={filterChipClass(agingFilter === 'all')}
+                        >
+                          <span>All overdue</span>
+                          <span className="rounded-full bg-ink/[0.05] px-1.5 py-px text-[11px] font-semibold tabular-nums">
+                            {agingCounts.overdue_90 + agingCounts.overdue_31_90 + agingCounts.overdue_1_30}
+                          </span>
+                        </button>
+                        {AGING_BANDS.map((band) => (
+                          <button
+                            key={band.key}
+                            type="button"
+                            onClick={() => setAgingFilter(band.key)}
+                            aria-pressed={agingFilter === band.key}
+                            className={filterChipClass(agingFilter === band.key)}
+                          >
+                            <span>{band.label}</span>
+                            <span className="rounded-full bg-ink/[0.05] px-1.5 py-px text-[11px] font-semibold tabular-nums">
+                              {agingCounts[band.key]}
+                            </span>
+                          </button>
+                        ))}
+                      </>
+                    ) : (
+                      <p className="text-xs text-ink-muted">
+                        Showing <span className="font-semibold text-ink">{who}</span>
+                        {source !== 'all' && ` · ${SOURCE_LABELS[source]} only`} · assigned to, not created by
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+                    <div className="relative w-full sm:w-52 lg:w-60">
+                      <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+                        <SearchIcon />
+                      </span>
+                      <input
+                        type="text"
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        placeholder="Search task name or description…"
+                        aria-label="Search tasks"
+                        className="h-8 w-full rounded-lg border border-surface-border bg-surface-raised pl-8 pr-7 text-xs text-ink placeholder:text-ink-subtle transition-colors focus:border-[#007dc5] focus:outline-none dark:focus:border-sky-400"
+                      />
+                      {query && (
+                        <button
+                          type="button"
+                          onClick={() => setQuery('')}
+                          aria-label="Clear task search"
+                          className="absolute inset-y-0 right-1.5 my-auto inline-flex h-5 w-5 items-center justify-center rounded-md text-ink-subtle transition hover:bg-ink/[0.05] hover:text-ink"
+                        >
+                          <CloseIcon />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="relative">
+                      <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+                        <SortIcon />
+                      </span>
+                      <select
+                        value={sort}
+                        onChange={(event) => setSort(event.target.value)}
+                        aria-label="Sort tasks"
+                        className={selectControlClass(sort !== 'due_asc', true)}
+                      >
+                        {TASK_SORT_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {hasPersonFilters && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuery('')
+                          setAgingFilter('all')
+                          setSort('due_asc')
+                        }}
+                        className="inline-flex h-8 items-center rounded-lg px-2 text-xs font-medium text-[#007dc5] transition hover:bg-[#007dc5]/10 dark:text-sky-300 dark:hover:bg-sky-400/10"
+                      >
+                        Reset
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => selectScope('all')}
+                      className="inline-flex h-8 items-center rounded-lg border border-surface-border bg-surface-raised px-2.5 text-xs font-medium text-ink-muted transition hover:bg-ink/[0.04] hover:text-ink"
+                    >
+                      Back to team
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <div className={`mb-4 grid grid-cols-1 gap-3 ${tabs.length > 3 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
               {tabs.map((tab) => {
                 const count = scoped[tab.key]?.length ?? 0
                 const split = countBySource(personScoped[tab.key] ?? [])
@@ -275,14 +386,14 @@ export default function TasksPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => selectBucket(tab.key)}
-                    className={`rounded-xl border px-4 py-3 text-left shadow-panel transition-colors ${
+                    className={`rounded-xl border px-4 py-3 text-left shadow-panel transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
                       active
-                        ? 'border-sky-500/40 bg-sky-500/10'
-                        : 'border-surface-border bg-surface-raised hover:bg-ink/[0.03]'
+                        ? 'border-[#007dc5] bg-[#007dc5]/[0.06] ring-1 ring-[#007dc5]/40 dark:border-sky-400 dark:bg-sky-400/10 dark:ring-sky-400/40'
+                        : 'border-surface-border bg-surface-raised hover:border-slate-400 hover:bg-ink/[0.03] dark:hover:border-slate-600'
                     }`}
                   >
-                    <p className="text-xs text-ink-muted">{tab.title}</p>
-                    <p className={`mt-1 text-2xl font-semibold tabular-nums ${toneValueClass(tab.tone)}`}>
+                    <p className="text-xs font-medium text-ink-muted">{tab.title}</p>
+                    <p className={`mt-1 text-2xl font-semibold tabular-nums tracking-tight ${toneValueClass(tab.tone)}`}>
                       {count}
                     </p>
                     {plannerConnected &&
@@ -313,70 +424,19 @@ export default function TasksPage() {
                 {olderOverdueNote ? <div className="mt-3 px-1">{olderOverdueNote}</div> : null}
               </>
             ) : (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-ink-muted">
-                    Showing <span className="font-medium text-ink">{who}</span>
-                    {source !== 'all' && (
-                      <>
-                        {' · '}
-                        <span className="font-medium text-ink">{SOURCE_LABELS[source]}</span> only
-                      </>
-                    )}
-                    {' · '}
-                    assigned to, not created by
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => selectScope('all')}
-                    className="rounded-lg border border-surface-border px-3 py-2 text-sm font-medium text-ink-muted transition hover:bg-ink/[0.03] hover:text-ink"
-                  >
-                    Back to overall team
-                  </button>
-                </div>
-
-                {bucket === 'overdue' && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="mr-2 text-sm text-ink-muted">
-                      {agingCounts.overdue_90 + agingCounts.overdue_31_90 + agingCounts.overdue_1_30} overdue
-                      {agingCounts.overdue_90 > 0 ? ` · ${agingCounts.overdue_90} over 90 days` : ''}
-                      {agingCounts.overdue_31_90 > 0 ? ` · ${agingCounts.overdue_31_90} in 31–90d` : ''}
-                      {agingCounts.overdue_1_30 > 0 ? ` · ${agingCounts.overdue_1_30} in 1–30d` : ''}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setAgingFilter('all')}
-                      className={filterChipClass(agingFilter === 'all')}
-                    >
-                      All
-                    </button>
-                    {AGING_BANDS.map((band) => (
-                      <button
-                        key={band.key}
-                        type="button"
-                        onClick={() => setAgingFilter(band.key)}
-                        className={filterChipClass(agingFilter === band.key)}
-                      >
-                        {band.label} ({agingCounts[band.key]})
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                <TaskBucketSection
-                  title={`${who} · ${activeMeta.title}${source === 'all' ? '' : ` · ${SOURCE_LABELS[source]}`}`}
-                  blurb={blurb}
-                  tasks={listed}
-                  tone={BUCKET_TABS.find((tab) => tab.key === bucket)?.tone ?? 'default'}
-                  empty={emptyCopy(bucket, who, agingFilter, source)}
-                  showAssignee={false}
-                  footer={
-                    olderOverdueNote ? (
-                      <div className="mt-3 border-t border-surface-border pt-3">{olderOverdueNote}</div>
-                    ) : null
-                  }
-                />
-              </div>
+              <TaskBucketSection
+                title={`${who} · ${activeMeta.title}${source === 'all' ? '' : ` · ${SOURCE_LABELS[source]}`}`}
+                blurb={blurb}
+                tasks={listed}
+                tone={BUCKET_TABS.find((tab) => tab.key === bucket)?.tone ?? 'default'}
+                empty={emptyCopy(bucket, who, agingFilter, source)}
+                showAssignee={false}
+                footer={
+                  olderOverdueNote ? (
+                    <div className="mt-3 border-t border-surface-border pt-3">{olderOverdueNote}</div>
+                  ) : null
+                }
+              />
             )}
           </>
         )}

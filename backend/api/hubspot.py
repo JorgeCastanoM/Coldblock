@@ -45,10 +45,23 @@ _DEAL_PROPERTIES = [
     # Monthly report fields (lost deal breakdown & competitor/digestion method).
     "closed_lost_reason",
     "current_digestion_method",
+    # Pre-pipeline / Qualified Opportunity qualification & inbound source fields.
+    "ideal_customer_profile_tier",
+    "customer_type",
+    "current_average_samples_per_day",
+    "est_po_timing",
+    "introduction_call_date",
+    "samples_received_date",
+    "lab_report_ready_date",
+    "hs_object_source",
+    "hs_object_source_detail_1",
+    "hs_analytics_source",
+    "num_associated_contacts",
 ]
 
-# Active post-sale stages in Active Sales Pipeline; contact and meeting batch
-# reads are scoped exclusively to deals here so /dashboard/summary stays fast.
+# Active post-sale & pre-pipeline stages in Active Sales Pipeline; contact and
+# meeting batch reads are scoped to deals in these buckets (~160 records total)
+# so /dashboard/summary stays fast while enriching both worksheets.
 _POST_SALE_PIPELINE = "Active Sales Pipeline"
 _POST_SALE_STAGES = frozenset(
     {
@@ -58,6 +71,14 @@ _POST_SALE_STAGES = frozenset(
         "installation/technical follow up",
         "2 week follow up",
         "monthly followup",
+    }
+)
+_PRE_PIPELINE_STAGES = frozenset(
+    {
+        "qualified opportunity - uncontacted",
+        "outreach underway - attempting initial contact",
+        "deferred dialogue",
+        "deferred confirmed interest",
     }
 )
 
@@ -71,6 +92,40 @@ _DEAL_ENUM_PROPERTIES = [
     "dealtype",
     "expected_product_s_",
     "current_digestion_method",
+    "ideal_customer_profile_tier",
+    "customer_type",
+]
+
+_CONTACT_ENUM_PROPERTIES = [
+    "contact_source",
+    "lifecyclestage",
+    "hs_lead_status",
+    "ideal_customer_profile_tier",
+    "subsector_where_contact_is_active",
+    "digestion_systems",
+]
+
+_ENRICHED_CONTACT_PROPERTIES = [
+    "firstname",
+    "lastname",
+    "email",
+    "phone",
+    "mobilephone",
+    "jobtitle",
+    "company",
+    "country",
+    "contact_source",
+    "conference_name",
+    "subsector_where_contact_is_active",
+    "sectors___forminator",
+    "digestion_systems",
+    "ideal_customer_profile_tier",
+    "lifecyclestage",
+    "hs_lead_status",
+    "createdate",
+    "hubspot_owner_id",
+    "notes_last_contacted",
+    "notes_last_updated",
 ]
 
 # HubSpot's batch/read and batch-associations endpoints cap at 100 inputs per
@@ -385,6 +440,213 @@ _MOCK_DEALS = [
             }
         ],
     },
+    {
+        "deal_id": "DEAL-5",
+        "name": "Nordic Battery Metals — Website Inquiry",
+        "company": "Nordic Battery Metals",
+        "pipeline": "Active Sales Pipeline",
+        "stage": "Qualified Opportunity - uncontacted",
+        "stage_order": 0,
+        "stage_probability": 0.1,
+        "is_closed": False,
+        "is_won": False,
+        "amount": None,
+        "currency": "USD",
+        "close_date": None,
+        "create_date": "2026-12-01T14:00:00Z",
+        "last_activity_date": "2026-12-01T14:00:00Z",
+        "last_contacted_date": None,
+        "last_meeting_date": None,
+        "owner": None,
+        "onboarding_owner": None,
+        "items": [],
+        "stage_history": [
+            {"stage": "Qualified Opportunity - uncontacted", "stage_order": 0, "changed_at": "2026-12-01T14:00:00Z"},
+        ],
+        "next_step": None,
+        "country": None,
+        "sectors": [],
+        "purchase_type": None,
+        "deal_type": None,
+        "expected_products": [],
+        "icp_tier": None,
+        "customer_type": None,
+        "samples_per_day": None,
+        "object_source": "AUTOMATION_PLATFORM",
+        "source_detail": "Create Deal from Website Form Submission",
+        "analytics_source": "ORGANIC_SEARCH",
+        "associated_contacts_count": 1,
+        "overdue_tasks_count": 1,
+        "contacts": [
+            {
+                "id": "CONTACT-20",
+                "name": "Astrid Lindholm",
+                "email": "alindholm@nordicbm.se",
+                "phone": "+46 8 555 0144",
+                "job_title": "Head of Analytical Lab",
+            }
+        ],
+        "contact_enrichment": {
+            "country": "Sweden",
+            "source": "Web Page Contact Us",
+            "conference": None,
+            "icp_tier": "Tier 1",
+            "lifecycle_stage": "Engaged Target - inbound?, responsive?, receiving marketing?",
+            "lead_status": "New Lead",
+            "subsectors": ["Recycling / Black Mass"],
+            "digestion_systems": ["Microwave"],
+        },
+        "meetings": [],
+    },
+    {
+        "deal_id": "DEAL-6",
+        "name": "Atacama Assay Lab — CBM Interest",
+        "company": "Atacama Assay Lab",
+        "pipeline": "Active Sales Pipeline",
+        "stage": "Outreach Underway - attempting initial contact",
+        "stage_order": 1,
+        "stage_probability": 0.1,
+        "is_closed": False,
+        "is_won": False,
+        "amount": 42000.0,
+        "currency": "USD",
+        "close_date": "2027-02-15",
+        "create_date": "2026-11-10T14:00:00Z",
+        "last_activity_date": "2026-11-22T14:00:00Z",
+        "last_contacted_date": "2026-11-22T14:00:00Z",
+        "last_meeting_date": None,
+        "owner": {"id": "OWNER-1", "name": "Sample Rep", "email": "rep@coldblock.ca"},
+        "onboarding_owner": None,
+        "items": [],
+        "stage_history": [
+            {"stage": "Qualified Opportunity - uncontacted", "stage_order": 0, "changed_at": "2026-11-10T14:00:00Z"},
+            {"stage": "Outreach Underway - attempting initial contact", "stage_order": 1, "changed_at": "2026-11-14T14:00:00Z"},
+        ],
+        "next_step": "Follow up after PDAC intro email",
+        "country": "Chile",
+        "sectors": ["Mining"],
+        "purchase_type": "Purchase",
+        "deal_type": "Direct Purchase",
+        "expected_products": ["CBM"],
+        "icp_tier": "Tier 1",
+        "customer_type": "Mid Commercial",
+        "samples_per_day": 120.0,
+        "current_digestion_methods": ["hot block"],
+        "object_source": "CRM_UI",
+        "source_detail": None,
+        "analytics_source": "OFFLINE",
+        "associated_contacts_count": 1,
+        "overdue_tasks_count": 0,
+        "contacts": [
+            {
+                "id": "CONTACT-21",
+                "name": "Mateo Silva",
+                "email": "msilva@atacamaassay.cl",
+                "phone": None,
+                "job_title": "Chief Chemist",
+            }
+        ],
+        "contact_enrichment": {
+            "country": "Chile",
+            "source": "Conference",
+            "conference": "PDAC 2026",
+            "icp_tier": "Tier 1",
+            "lifecycle_stage": "Engaged Target - inbound?, responsive?, receiving marketing?",
+            "lead_status": "Attempted to Contact",
+            "subsectors": ["Precious Metal Mining"],
+            "digestion_systems": ["Hotblock/Hotplate"],
+        },
+        "meetings": [],
+    },
+    {
+        "deal_id": "DEAL-7",
+        "name": "Kalgoorlie Minerals — 2xCBL",
+        "company": "Kalgoorlie Minerals",
+        "pipeline": "Active Sales Pipeline",
+        "stage": "Deferred Dialogue",
+        "stage_order": 2,
+        "stage_probability": 0.2,
+        "is_closed": False,
+        "is_won": False,
+        "amount": 95000.0,
+        "currency": "AUD",
+        "close_date": "2027-04-01",
+        "create_date": "2026-08-15T14:00:00Z",
+        "last_activity_date": "2026-10-01T14:00:00Z",
+        "last_contacted_date": "2026-10-01T14:00:00Z",
+        "last_meeting_date": None,
+        "owner": {"id": "OWNER-2", "name": "Another Rep", "email": "another@coldblock.ca"},
+        "onboarding_owner": None,
+        "items": [],
+        "stage_history": [
+            {"stage": "Deferred Dialogue", "stage_order": 2, "changed_at": "2026-09-15T14:00:00Z"},
+        ],
+        "next_step": "Revisit in Q1 when new budget opens",
+        "country": "Australia",
+        "sectors": ["Mining", "Metals"],
+        "purchase_type": "Purchase",
+        "deal_type": "Direct Purchase",
+        "expected_products": ["2xCBL"],
+        "icp_tier": "Tier 2",
+        "customer_type": "Large Industrial",
+        "samples_per_day": 250.0,
+        "current_digestion_methods": ["fire assay"],
+        "object_source": "CRM_UI",
+        "source_detail": None,
+        "analytics_source": "OFFLINE",
+        "associated_contacts_count": 0,
+        "overdue_tasks_count": 1,
+        "contacts": [],
+        "contact_enrichment": None,
+        "meetings": [],
+    },
+]
+
+_MOCK_QUALIFIED_LEADS = [
+    {
+        "contact_id": "QL-1",
+        "name": "Elena Vance",
+        "email": "evance@borealbattery.ca",
+        "phone": "+1 416-555-0192",
+        "company": "Boreal Battery Recycling",
+        "job_title": "Lab Director",
+        "country": "Canada",
+        "owner": {"id": "OWNER-1", "name": "Sample Rep", "email": "rep@coldblock.ca"},
+        "source": "Conference",
+        "conference": "Battery Recycling Detroit 2026",
+        "lifecycle_stage": "Engaged Target - inbound?, responsive?, receiving marketing?",
+        "lead_status": "Meeting Booked/Connected",
+        "icp_tier": "Tier 1",
+        "subsectors": ["Recycling / Black Mass"],
+        "digestion_systems": ["Microwave"],
+        "create_date": "2026-11-15T15:00:00Z",
+        "last_contacted_date": "2026-11-28T15:00:00Z",
+        "last_activity_date": "2026-11-28T15:00:00Z",
+        "is_engaged_target": True,
+        "is_conference_lead": True,
+    },
+    {
+        "contact_id": "QL-2",
+        "name": "Carlos Mendez",
+        "email": "cmendez@sierrageochem.pe",
+        "phone": None,
+        "company": "Sierra Geochem",
+        "job_title": "Chief Chemist",
+        "country": "Peru",
+        "owner": None,
+        "source": "Conference",
+        "conference": "PDAC 2026",
+        "lifecycle_stage": "Contacted Target - recipient of emails/calls",
+        "lead_status": "New Lead",
+        "icp_tier": "Tier 2",
+        "subsectors": ["Precious Metal Mining"],
+        "digestion_systems": ["Hotblock/Hotplate"],
+        "create_date": "2026-03-08T15:00:00Z",
+        "last_contacted_date": None,
+        "last_activity_date": "2026-03-08T15:00:00Z",
+        "is_engaged_target": False,
+        "is_conference_lead": True,
+    },
 ]
 
 
@@ -608,6 +870,23 @@ class HubspotClient:
             if not after:
                 return results
 
+    async def get_contact_property_labels(self, client: httpx.AsyncClient) -> dict[str, dict[str, str]]:
+        """{property_name: {stored_value: label}} for contact enum properties."""
+        try:
+            data = await self._post(
+                client,
+                "/crm/v3/properties/contacts/batch/read",
+                {"inputs": [{"name": name} for name in _CONTACT_ENUM_PROPERTIES]},
+            )
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in (401, 403):
+                return {}
+            raise
+        return {
+            prop["name"]: {option["value"]: option["label"] for option in prop.get("options", [])}
+            for prop in data.get("results", [])
+        }
+
     async def get_deals(self) -> list[dict]:
         if settings.use_mock_data:
             return _MOCK_DEALS
@@ -616,25 +895,29 @@ class HubspotClient:
 
         async with httpx.AsyncClient(timeout=30) as client:
             # None depend on deal_ids, unlike the batch group below — fetch concurrently.
-            pipelines, owners_by_id, property_labels = await asyncio.gather(
+            pipelines, owners_by_id, property_labels, contact_labels = await asyncio.gather(
                 self.get_deal_pipelines(client),
                 self.get_owners(client),
                 self.get_deal_property_labels(client),
+                self.get_contact_property_labels(client),
             )
 
             deals_raw = await self._search_all_deals(client)
             deal_ids = [deal["id"] for deal in deals_raw]
-            post_sale_deal_ids = [deal["id"] for deal in deals_raw if _is_active_post_sale_deal(deal, pipelines)]
+            enriched_deal_ids = [
+                deal["id"]
+                for deal in deals_raw
+                if _is_active_post_sale_deal(deal, pipelines) or _is_pre_pipeline_deal(deal, pipelines)
+            ]
 
-            # These only depend on deal_ids, not on each other — fetch concurrently.
-            # Contacts and meetings are scoped strictly to active post-sale deals
-            # (~55 records) so they finish inside stage_history's existing latency.
+            # Contacts and meetings are scoped strictly to post-sale (~55) and
+            # pre-pipeline (~105) deals so they finish inside stage_history's latency.
             company_assoc, line_item_assoc, stage_history, contact_assoc, meeting_assoc = await asyncio.gather(
                 self._batch_associations(client, "deals", "companies", deal_ids),
                 self._batch_associations(client, "deals", "line_items", deal_ids),
                 self._batch_stage_history(client, deal_ids),
-                self._batch_associations(client, "deals", "contacts", post_sale_deal_ids),
-                self._safe_batch_associations(client, "deals", "meetings", post_sale_deal_ids),
+                self._batch_associations(client, "deals", "contacts", enriched_deal_ids),
+                self._safe_batch_associations(client, "deals", "meetings", enriched_deal_ids),
             )
 
             company_ids = {cid for ids in company_assoc.values() for cid in ids}
@@ -649,7 +932,7 @@ class HubspotClient:
                     client,
                     "contacts",
                     contact_ids,
-                    ["firstname", "lastname", "email", "phone", "mobilephone", "jobtitle"],
+                    _ENRICHED_CONTACT_PROPERTIES,
                 ),
                 self._safe_batch_read(
                     client,
@@ -674,6 +957,7 @@ class HubspotClient:
                     meeting_assoc.get(deal["id"], []),
                     contacts_by_id,
                     meetings_by_id,
+                    contact_labels,
                 )
                 for deal in deals_raw
             ]
@@ -1144,6 +1428,111 @@ class HubspotClient:
             data = await self._post(client, "/crm/v3/objects/contacts/search", search_body)
             return [_normalize_conference_contact(row) for row in data.get("results", [])]
 
+    async def get_qualified_contacts_without_deals(self) -> dict:
+        """Engaged Targets (salesqualifiedlead) and current-year conference leads
+        that do not yet have any associated HubSpot Deal."""
+        from datetime import datetime, timezone
+
+        now = datetime.now(timezone.utc)
+        if settings.use_mock_data:
+            return {
+                "contacts": _MOCK_QUALIFIED_LEADS,
+                "counts": {
+                    "total": len(_MOCK_QUALIFIED_LEADS),
+                    "engaged_targets": sum(1 for c in _MOCK_QUALIFIED_LEADS if c["is_engaged_target"]),
+                    "conference_leads": sum(1 for c in _MOCK_QUALIFIED_LEADS if c["is_conference_lead"]),
+                },
+                "year": now.year,
+                "generated_at": now.isoformat(),
+            }
+        if not settings.hubspot_api_token:
+            return {
+                "contacts": [],
+                "counts": {"total": 0, "engaged_targets": 0, "conference_leads": 0},
+                "year": now.year,
+                "generated_at": now.isoformat(),
+            }
+
+        year_start_ms = int(datetime(now.year, 1, 1, 0, 0, 0, tzinfo=timezone.utc).timestamp() * 1000)
+
+        sql_filter_groups = [
+            {
+                "filters": [
+                    {"propertyName": "lifecyclestage", "operator": "EQ", "value": "salesqualifiedlead"},
+                    {"propertyName": "num_associated_deals", "operator": "NOT_HAS_PROPERTY"},
+                ]
+            },
+            {
+                "filters": [
+                    {"propertyName": "lifecyclestage", "operator": "EQ", "value": "salesqualifiedlead"},
+                    {"propertyName": "num_associated_deals", "operator": "EQ", "value": "0"},
+                ]
+            },
+        ]
+        conf_filter_groups = [
+            {
+                "filters": [
+                    {"propertyName": "conference_name", "operator": "HAS_PROPERTY"},
+                    {"propertyName": "createdate", "operator": "GTE", "value": str(year_start_ms)},
+                    {"propertyName": "num_associated_deals", "operator": "NOT_HAS_PROPERTY"},
+                ]
+            },
+            {
+                "filters": [
+                    {"propertyName": "conference_name", "operator": "HAS_PROPERTY"},
+                    {"propertyName": "createdate", "operator": "GTE", "value": str(year_start_ms)},
+                    {"propertyName": "num_associated_deals", "operator": "EQ", "value": "0"},
+                ]
+            },
+        ]
+
+        semaphore = asyncio.Semaphore(3)
+        async with httpx.AsyncClient(timeout=45) as client:
+            owners_by_id, contact_labels, sql_rows, conf_rows = await asyncio.gather(
+                self.get_owners(client),
+                self.get_contact_property_labels(client),
+                self._search_all_objects(
+                    client,
+                    "contacts",
+                    sql_filter_groups,
+                    _ENRICHED_CONTACT_PROPERTIES,
+                    sorts=[{"propertyName": "createdate", "direction": "DESCENDING"}],
+                    semaphore=semaphore,
+                ),
+                self._search_all_objects(
+                    client,
+                    "contacts",
+                    conf_filter_groups,
+                    _ENRICHED_CONTACT_PROPERTIES,
+                    sorts=[{"propertyName": "createdate", "direction": "DESCENDING"}],
+                    semaphore=semaphore,
+                ),
+            )
+
+        by_id: dict[str, dict] = {}
+        for row in sql_rows:
+            item = _normalize_qualified_lead_contact(row, owners_by_id, contact_labels, is_engaged_target=True)
+            by_id[item["contact_id"]] = item
+        for row in conf_rows:
+            cid = row.get("id")
+            if cid in by_id:
+                by_id[cid]["is_conference_lead"] = True
+            else:
+                item = _normalize_qualified_lead_contact(row, owners_by_id, contact_labels, is_conference_lead=True)
+                by_id[item["contact_id"]] = item
+
+        contacts_sorted = sorted(by_id.values(), key=lambda c: c.get("create_date") or "", reverse=True)
+        return {
+            "contacts": contacts_sorted,
+            "counts": {
+                "total": len(contacts_sorted),
+                "engaged_targets": sum(1 for c in contacts_sorted if c["is_engaged_target"]),
+                "conference_leads": sum(1 for c in contacts_sorted if c["is_conference_lead"]),
+            },
+            "year": now.year,
+            "generated_at": now.isoformat(),
+        }
+
 
 def _person(person_id: str | None, index: dict[str, dict]) -> dict | None:
     """Resolve a person id against an owner index, keeping the raw id when it
@@ -1274,6 +1663,117 @@ def _is_active_post_sale_deal(deal: dict, pipelines: dict[str, dict]) -> bool:
     return stage_label.lower() in _POST_SALE_STAGES
 
 
+def _is_pre_pipeline_deal(deal: dict, pipelines: dict[str, dict]) -> bool:
+    props = deal.get("properties", {})
+    pipeline_info = pipelines.get(props.get("pipeline"), {})
+    if pipeline_info.get("label") != _POST_SALE_PIPELINE:
+        return False
+    stage_label = pipeline_info.get("stages", {}).get(props.get("dealstage"), {}).get("label", "")
+    return stage_label.lower() in _PRE_PIPELINE_STAGES
+
+
+def _merge_contact_enrichment(
+    contact_ids: list[str] | None,
+    contacts_by_id: dict[str, dict] | None,
+    contact_labels: dict[str, dict[str, str]] | None,
+) -> dict | None:
+    """Merge qualification metadata from associated contacts (country, source,
+    conference, subsectors, digestion systems, ICP tier) without mutating the
+    compact `contacts` list shape expected by post-sale components/tests."""
+    if not contact_ids or not contacts_by_id:
+        return None
+    clabels = contact_labels or {}
+    country = None
+    source = None
+    conference = None
+    icp_tier = None
+    lifecycle_stage = None
+    lead_status = None
+    subsectors: list[str] = []
+    digestion_systems: list[str] = []
+
+    for cid in contact_ids:
+        cprops = contacts_by_id.get(cid)
+        if not cprops:
+            continue
+        if not country:
+            country = (cprops.get("country") or "").strip() or None
+        if not source:
+            source = next(iter(_enum_labels(cprops.get("contact_source"), clabels.get("contact_source"))), None)
+        if not conference:
+            conference = (cprops.get("conference_name") or "").strip() or None
+        if not icp_tier:
+            icp_tier = next(
+                iter(_enum_labels(cprops.get("ideal_customer_profile_tier"), clabels.get("ideal_customer_profile_tier"))),
+                None,
+            )
+        if not lifecycle_stage:
+            lifecycle_stage = next(iter(_enum_labels(cprops.get("lifecyclestage"), clabels.get("lifecyclestage"))), None)
+        if not lead_status:
+            lead_status = next(iter(_enum_labels(cprops.get("hs_lead_status"), clabels.get("hs_lead_status"))), None)
+        for field in ("subsector_where_contact_is_active", "sectors___forminator"):
+            for label in _enum_labels(cprops.get(field), clabels.get(field)):
+                if label not in subsectors:
+                    subsectors.append(label)
+        for label in _enum_labels(cprops.get("digestion_systems"), clabels.get("digestion_systems")):
+            if label not in digestion_systems:
+                digestion_systems.append(label)
+
+    if not any([country, source, conference, icp_tier, lifecycle_stage, lead_status, subsectors, digestion_systems]):
+        return None
+    return {
+        "country": country,
+        "source": source,
+        "conference": conference,
+        "icp_tier": icp_tier,
+        "lifecycle_stage": lifecycle_stage,
+        "lead_status": lead_status,
+        "subsectors": subsectors,
+        "digestion_systems": digestion_systems,
+    }
+
+
+def _normalize_qualified_lead_contact(
+    row: dict,
+    owners_by_id: dict[str, dict],
+    contact_labels: dict[str, dict[str, str]],
+    *,
+    is_engaged_target: bool = False,
+    is_conference_lead: bool = False,
+) -> dict:
+    props = row.get("properties") or {}
+    subsectors: list[str] = []
+    for field in ("subsector_where_contact_is_active", "sectors___forminator"):
+        for label in _enum_labels(props.get(field), contact_labels.get(field)):
+            if label not in subsectors:
+                subsectors.append(label)
+    return {
+        "contact_id": row.get("id"),
+        "name": _contact_name(props),
+        "email": (props.get("email") or "").strip() or None,
+        "phone": (props.get("phone") or props.get("mobilephone") or "").strip() or None,
+        "company": (props.get("company") or "").strip() or None,
+        "job_title": (props.get("jobtitle") or "").strip() or None,
+        "country": (props.get("country") or "").strip() or None,
+        "owner": _person(props.get("hubspot_owner_id"), owners_by_id),
+        "source": next(iter(_enum_labels(props.get("contact_source"), contact_labels.get("contact_source"))), None),
+        "conference": (props.get("conference_name") or "").strip() or None,
+        "lifecycle_stage": next(iter(_enum_labels(props.get("lifecyclestage"), contact_labels.get("lifecyclestage"))), None),
+        "lead_status": next(iter(_enum_labels(props.get("hs_lead_status"), contact_labels.get("hs_lead_status"))), None),
+        "icp_tier": next(
+            iter(_enum_labels(props.get("ideal_customer_profile_tier"), contact_labels.get("ideal_customer_profile_tier"))),
+            None,
+        ),
+        "subsectors": subsectors,
+        "digestion_systems": _enum_labels(props.get("digestion_systems"), contact_labels.get("digestion_systems")),
+        "create_date": props.get("createdate") or None,
+        "last_contacted_date": props.get("notes_last_contacted") or None,
+        "last_activity_date": props.get("notes_last_updated") or None,
+        "is_engaged_target": is_engaged_target or props.get("lifecyclestage") == "salesqualifiedlead",
+        "is_conference_lead": is_conference_lead or bool((props.get("conference_name") or "").strip()),
+    }
+
+
 def _normalize_deal(
     deal: dict,
     pipelines: dict[str, dict],
@@ -1288,6 +1788,7 @@ def _normalize_deal(
     meeting_ids: list[str] | None = None,
     contacts_by_id: dict[str, dict] | None = None,
     meetings_by_id: dict[str, dict] | None = None,
+    contact_labels: dict[str, dict[str, str]] | None = None,
 ) -> dict:
     props = deal.get("properties", {})
     labels = property_labels or {}
@@ -1374,6 +1875,20 @@ def _normalize_deal(
     except (TypeError, ValueError):
         overdue_tasks_count = 0
 
+    raw_samples = props.get("current_average_samples_per_day")
+    try:
+        samples_per_day = float(raw_samples) if raw_samples not in (None, "") else None
+    except (TypeError, ValueError):
+        samples_per_day = None
+
+    raw_num_contacts = props.get("num_associated_contacts")
+    try:
+        associated_contacts_count = int(float(raw_num_contacts)) if raw_num_contacts not in (None, "") else len(contacts)
+    except (TypeError, ValueError):
+        associated_contacts_count = len(contacts)
+
+    contact_enrichment = _merge_contact_enrichment(contact_ids, contacts_by_id, contact_labels)
+
     amount = props.get("amount")
     return {
         "deal_id": deal.get("id"),
@@ -1411,6 +1926,21 @@ def _normalize_deal(
         "current_digestion_methods": _enum_labels(
             props.get("current_digestion_method"), labels.get("current_digestion_method")
         ),
+        "icp_tier": next(
+            iter(_enum_labels(props.get("ideal_customer_profile_tier"), labels.get("ideal_customer_profile_tier"))),
+            None,
+        ),
+        "customer_type": next(iter(_enum_labels(props.get("customer_type"), labels.get("customer_type"))), None),
+        "samples_per_day": samples_per_day,
+        "est_po_timing": props.get("est_po_timing") or None,
+        "introduction_call_date": props.get("introduction_call_date") or None,
+        "samples_received_date": props.get("samples_received_date") or None,
+        "lab_report_ready_date": props.get("lab_report_ready_date") or None,
+        "object_source": (props.get("hs_object_source") or "").strip() or None,
+        "source_detail": (props.get("hs_object_source_detail_1") or "").strip() or None,
+        "analytics_source": (props.get("hs_analytics_source") or "").strip() or None,
+        "associated_contacts_count": associated_contacts_count,
+        "contact_enrichment": contact_enrichment,
         "installation_date": props.get("installation_date") or None,
         "followup_date": props.get("followup_date") or None,
         "trial_start_date": props.get("trial_start_date") or None,

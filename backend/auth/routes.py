@@ -4,7 +4,7 @@ import jwt
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
-from auth.dependencies import is_monthly_report_user
+from auth.dependencies import is_executive_user
 from core.config import settings
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -30,9 +30,10 @@ def login(payload: LoginRequest) -> LoginResponse:
     if match is None or match.password != payload.password:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect username or password")
 
-    sections = [section for section in match.sections if section != "monthly_report"]
-    if is_monthly_report_user(match.username):
-        sections.append("monthly_report")
+    restricted = {"monthly_report", "qualified_opportunities", "post_sale"}
+    sections = [section for section in match.sections if section not in restricted]
+    if is_executive_user(match.username):
+        sections.extend(["qualified_opportunities", "post_sale", "monthly_report"])
 
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_expire_minutes)
     token = jwt.encode(

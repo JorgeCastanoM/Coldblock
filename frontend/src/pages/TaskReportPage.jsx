@@ -4,6 +4,13 @@ import ImportanceIcon from '../components/ImportanceIcon.jsx'
 import TaskReportSection from '../components/TaskReportSection.jsx'
 import TaskSourceFilter from '../components/TaskSourceFilter.jsx'
 import TasksSubNav from '../components/TasksSubNav.jsx'
+import {
+  CalendarIcon,
+  DownloadIcon,
+  SortIcon,
+  UserIcon,
+  selectControlClass,
+} from '../components/ToolbarIcons.jsx'
 import { useTasksData } from '../context/TasksDataContext.jsx'
 import {
   DEFAULT_PERIOD_DAYS,
@@ -21,11 +28,6 @@ import {
 } from '../lib/taskReport.js'
 import { UNASSIGNED_KEY } from '../lib/tasks.js'
 
-const controlClass =
-  'rounded-lg border border-surface-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:border-sky-500 focus:outline-none'
-
-const fieldLabel = 'text-xs font-medium uppercase tracking-wide text-ink-subtle'
-
 // People with anything to report in the period, or an older backlog to flag.
 function hasActivity(entry) {
   return entry.total > 0 || entry.noDueDate > 0 || entry.olderOverdue > 0
@@ -41,49 +43,37 @@ function ReportSkeleton() {
   )
 }
 
-function DownloadIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" className="shrink-0">
-      <path
-        d="M8 2.5v7.25M4.75 6.75 8 10l3.25-3.25M3 12.75h10"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
 function AutomatedSwitch({ checked, count, onChange }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className={fieldLabel}>Automated</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        title="HubSpot workflow reminders, e.g. “Qualified Opportunity : Task Reminders”"
-        className="inline-flex items-center gap-2.5 rounded-lg border border-surface-border bg-surface px-3 py-2 text-sm text-ink transition hover:bg-ink/[0.03]"
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      title="HubSpot workflow reminders, e.g. “Qualified Opportunity : Task Reminders”"
+      className={`inline-flex h-7 items-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+        checked
+          ? 'border-[#007dc5]/50 bg-[#007dc5]/10 text-[#007dc5] dark:border-sky-400/50 dark:bg-sky-400/15 dark:text-sky-300'
+          : 'border-surface-border bg-surface-raised text-ink-muted hover:bg-ink/[0.04] hover:text-ink'
+      }`}
+    >
+      <span
+        className={`relative inline-flex h-3.5 w-6 shrink-0 rounded-full transition-colors ${
+          checked ? 'bg-[#007dc5] dark:bg-sky-400' : 'bg-slate-300 dark:bg-slate-600'
+        }`}
+        aria-hidden="true"
       >
         <span
-          className={`relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors ${
-            checked ? 'bg-sky-600' : 'bg-ink/20'
+          className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white shadow-sm transition-all ${
+            checked ? 'left-3' : 'left-0.5'
           }`}
-          aria-hidden="true"
-        >
-          <span
-            className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-all ${
-              checked ? 'left-3.5' : 'left-0.5'
-            }`}
-          />
-        </span>
-        Workflow reminders
-        <span className="tabular-nums text-ink-subtle">{count}</span>
-      </button>
-    </div>
+        />
+      </span>
+      <span>Workflow reminders</span>
+      <span className="rounded-full bg-ink/[0.05] px-1.5 py-px text-[11px] font-semibold tabular-nums text-current">
+        {count}
+      </span>
+    </button>
   )
 }
 
@@ -384,90 +374,115 @@ export default function TaskReportPage() {
       <AppHeader title="Task Report" onRefresh={refresh} loading={loading} />
 
       <div className="mx-auto max-w-6xl">
-        <TasksSubNav />
-
         {error && (
-          <div className="mb-5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+          <div className="mb-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-700 dark:text-rose-300">
             {error}
           </div>
         )}
 
         {hubspotFailed && (
-          <div className="mb-5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+          <div className="mb-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-700 dark:text-rose-300">
             HubSpot tasks failed to load: {sources.hubspot.reason}
           </div>
         )}
 
         {loading && !report ? (
-          <ReportSkeleton />
+          <>
+            <TasksSubNav />
+            <ReportSkeleton />
+          </>
         ) : !team ? null : (
           <>
-            {/* One column on phones, two on small tablets, a single wrapping row from lg up. */}
-            <div className="mb-3 grid grid-cols-1 gap-3 rounded-xl border border-surface-border bg-surface-raised p-4 shadow-panel sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
-              <label className="flex flex-col gap-1.5 sm:col-span-2 lg:min-w-56">
-                <span className={fieldLabel}>Person</span>
-                <select value={view === 'team' ? TEAM_KEY : personKey} onChange={(event) => setPersonKey(event.target.value)} className={controlClass}>
-                  <option value={TEAM_KEY}>Whole team</option>
-                  {personOptions.map((entry) => (
-                    <option key={entry.person.key} value={entry.person.key}>
-                      {entry.person.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            {/* Unified 2-tier control bar */}
+            <section
+              aria-label="Task report controls"
+              className="mb-4 overflow-hidden rounded-xl border border-surface-border bg-surface-raised shadow-panel"
+            >
+              {/* Row 1: Sub-view tabs, Person, Period, Sort & Download PDF */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <TasksSubNav embedded />
 
-              <label className="flex flex-col gap-1.5 lg:min-w-44">
-                <span className={fieldLabel}>Period</span>
-                <select
-                  value={periodDays}
-                  onChange={(event) => setPeriodDays(Number(event.target.value))}
-                  className={controlClass}
-                >
-                  {REPORT_PERIODS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+                      <UserIcon />
+                    </span>
+                    <select
+                      aria-label="Person"
+                      value={view === 'team' ? TEAM_KEY : personKey}
+                      onChange={(event) => setPersonKey(event.target.value)}
+                      className={selectControlClass(view === 'person', true)}
+                    >
+                      <option value={TEAM_KEY}>Whole team</option>
+                      {personOptions.map((entry) => (
+                        <option key={entry.person.key} value={entry.person.key}>
+                          {entry.person.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-              <label className="flex flex-col gap-1.5 lg:min-w-44">
-                <span className={fieldLabel}>Sort</span>
-                <select value={sort} onChange={(event) => setSort(event.target.value)} className={controlClass}>
-                  {REPORT_SORTS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+                      <CalendarIcon />
+                    </span>
+                    <select
+                      aria-label="Period"
+                      value={periodDays}
+                      onChange={(event) => setPeriodDays(Number(event.target.value))}
+                      className={selectControlClass(periodDays !== DEFAULT_PERIOD_DAYS, true)}
+                    >
+                      {REPORT_PERIODS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-              {plannerConnected && (
-                <div className="sm:col-span-2 lg:col-span-1">
-                  <TaskSourceFilter value={source} onChange={setSource} counts={sourceCounts} />
+                  <div className="relative">
+                    <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+                      <SortIcon />
+                    </span>
+                    <select
+                      aria-label="Sort"
+                      value={sort}
+                      onChange={(event) => setSort(event.target.value)}
+                      className={selectControlClass(sort !== 'importance', true)}
+                    >
+                      {REPORT_SORTS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-              )}
 
-              <AutomatedSwitch checked={includeAutomated} count={automatedInView} onChange={setIncludeAutomated} />
-
-              <div className="flex flex-col gap-1.5 lg:ml-auto lg:items-end">
-                <span className={fieldLabel}>{view === 'team' ? 'Whole-team PDF' : 'PDF'}</span>
                 <button
                   type="button"
                   onClick={handleDownload}
                   disabled={pdf.busy || loading}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#007dc5] px-3 text-xs font-medium text-white shadow-sm transition hover:bg-[#0069a6] focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <DownloadIcon />
-                  {pdf.busy ? 'Preparing PDF…' : 'Download PDF'}
+                  <span>{pdf.busy ? 'Preparing PDF…' : view === 'team' ? 'Download Team PDF' : 'Download PDF'}</span>
                 </button>
               </div>
-            </div>
 
-            <p className="mb-5 px-1 text-xs text-ink-subtle">{filterLine.join(' · ')}</p>
+              {/* Row 2: Source filter, Workflow reminders switch & compact filter summary */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-surface-border/60 bg-surface/60 px-3 py-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {plannerConnected && <TaskSourceFilter value={source} onChange={setSource} counts={sourceCounts} />}
+                  <AutomatedSwitch checked={includeAutomated} count={automatedInView} onChange={setIncludeAutomated} />
+                </div>
+
+                <p className="text-xs text-ink-subtle">{filterLine.join(' · ')}</p>
+              </div>
+            </section>
 
             {pdf.error && (
-              <div className="mb-5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+              <div className="mb-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-700 dark:text-rose-300">
                 {pdf.error}
               </div>
             )}

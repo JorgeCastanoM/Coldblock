@@ -1,24 +1,17 @@
 import { NavLink } from 'react-router-dom'
-
-const linkClass = ({ isActive }) =>
-  [
-    'rounded-md px-3.5 py-2 text-sm font-medium transition-colors',
-    isActive
-      ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
-      : 'text-ink-muted hover:bg-ink/[0.05] hover:text-ink',
-  ].join(' ')
+import { segmentedButtonClass, segmentedTrackClass } from './ToolbarIcons.jsx'
 
 /** Switches between the two views of the Tasks section; they share one fetch. */
-export default function TasksSubNav() {
+export default function TasksSubNav({ embedded = false }) {
   return (
     <nav
       aria-label="Tasks views"
-      className="mb-5 inline-flex items-center gap-0.5 rounded-lg border border-surface-border bg-surface-raised p-1 shadow-panel"
+      className={`${segmentedTrackClass} ${embedded ? '' : 'mb-4 shadow-panel'}`}
     >
-      <NavLink to="/tasks" end className={linkClass}>
+      <NavLink to="/tasks" end className={({ isActive }) => segmentedButtonClass(isActive)}>
         Team board
       </NavLink>
-      <NavLink to="/tasks/report" className={linkClass}>
+      <NavLink to="/tasks/report" className={({ isActive }) => segmentedButtonClass(isActive)}>
         Report
       </NavLink>
     </nav>

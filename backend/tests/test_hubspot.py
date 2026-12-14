@@ -1,4 +1,10 @@
-from api.hubspot import _is_active_post_sale_deal, _normalize_conference_contact, _normalize_deal
+from api.hubspot import (
+    _is_active_post_sale_deal,
+    _is_pre_pipeline_deal,
+    _normalize_conference_contact,
+    _normalize_deal,
+    _normalize_qualified_lead_contact,
+)
 
 
 _PIPELINES = {
@@ -345,3 +351,114 @@ def test_normalize_deal_post_sale_fields_default_cleanly_when_absent():
     assert result["shipping_address"] is None
     assert result["contacts"] == []
     assert result["meetings"] == []
+
+
+def test_is_pre_pipeline_deal_matches_only_pre_dialogue_and_deferred_stages():
+    pipes = {
+        "82088336": {
+            "label": "Active Sales Pipeline",
+            "stages": {
+                "154790189": {"label": "Qualified Opportunity - uncontacted", "is_closed": False, "is_won": False, "order": 0},
+                "1058413495": {"label": "Outreach Underway - attempting initial contact", "is_closed": False, "is_won": False, "order": 1},
+                "1083976705": {"label": "Deferred Dialogue", "is_closed": False, "is_won": False, "order": 2},
+                "154790191": {"label": "Active Dialogue", "is_closed": False, "is_won": False, "order": 3},
+                "193013936": {"label": "Deferred Confirmed Interest", "is_closed": False, "is_won": False, "order": 4},
+            },
+        }
+    }
+    assert _is_pre_pipeline_deal({"properties": {"pipeline": "82088336", "dealstage": "154790189"}}, pipes) is True
+    assert _is_pre_pipeline_deal({"properties": {"pipeline": "82088336", "dealstage": "1058413495"}}, pipes) is True
+    assert _is_pre_pipeline_deal({"properties": {"pipeline": "82088336", "dealstage": "1083976705"}}, pipes) is True
+    assert _is_pre_pipeline_deal({"properties": {"pipeline": "82088336", "dealstage": "193013936"}}, pipes) is True
+    assert _is_pre_pipeline_deal({"properties": {"pipeline": "82088336", "dealstage": "154790191"}}, pipes) is False
+
+
+def test_normalize_deal_includes_pre_pipeline_qualification_and_contact_enrichment():
+    deal = {
+        "id": "300",
+        "properties": {
+            "dealname": "Nordic Battery Inquiry",
+            "dealstage": "154790192",
+            "pipeline": "82088336",
+            "ideal_customer_profile_tier": "tier_1",
+            "customer_type": "Mid Commercial",
+            "current_average_samples_per_day": "150",
+            "hs_object_source": "AUTOMATION_PLATFORM",
+            "hs_object_source_detail_1": "Create Deal from Website Form Submission",
+            "hs_analytics_source": "ORGANIC_SEARCH",
+        },
+    }
+    prop_labels = {"ideal_customer_profile_tier": {"tier_1": "Tier 1"}, "customer_type": {"Mid Commercial": "Mid Commercial"}}
+    contact_labels = {
+        "contact_source": {"SOCIAL_MEDIA": "Web Page Contact Us"},
+        "ideal_customer_profile_tier": {"tier_1": "Tier 1"},
+        "subsector_where_contact_is_active": {"Recycling / Black Mass": "Recycling / Black Mass"},
+        "digestion_systems": {"Microwave": "Microwave"},
+    }
+    contacts = {
+        "c1": {
+            "firstname": "Astrid",
+            "lastname": "Lindholm",
+            "email": "alindholm@nordic.se",
+            "jobtitle": "Lab Director",
+            "country": "Sweden",
+            "contact_source": "SOCIAL_MEDIA",
+            "subsector_where_contact_is_active": "Recycling / Black Mass",
+            "digestion_systems": "Microwave",
+            "ideal_customer_profile_tier": "tier_1",
+        }
+    }
+    result = _normalize_deal(
+        deal,
+        _PIPELINES,
+        [],
+        [],
+        {},
+        {},
+        None,
+        None,
+        prop_labels,
+        contact_ids=["c1"],
+        contacts_by_id=contacts,
+        contact_labels=contact_labels,
+    )
+    assert result["icp_tier"] == "Tier 1"
+    assert result["samples_per_day"] == 150.0
+    assert result["source_detail"] == "Create Deal from Website Form Submission"
+    assert result["contact_enrichment"]["country"] == "Sweden"
+    assert result["contact_enrichment"]["source"] == "Web Page Contact Us"
+    assert result["contact_enrichment"]["subsectors"] == ["Recycling / Black Mass"]
+    assert result["contact_enrichment"]["digestion_systems"] == ["Microwave"]
+
+
+def test_normalize_qualified_lead_contact():
+    row = {
+        "id": "501",
+        "properties": {
+            "firstname": "Elena",
+            "lastname": "Vance",
+            "email": "evance@boreal.ca",
+            "company": "Boreal Recycling",
+            "country": "Canada",
+            "hubspot_owner_id": "10",
+            "contact_source": "CONFERENCE",
+            "conference_name": "PDAC 2026",
+            "lifecyclestage": "salesqualifiedlead",
+            "hs_lead_status": "CONNECTED",
+            "subsector_where_contact_is_active": "Recycling / Black Mass",
+        },
+    }
+    owners = {"10": {"name": "Kathy Moffatt", "email": "kmoffatt@coldblock.ca"}}
+    clabels = {
+        "contact_source": {"CONFERENCE": "Conference"},
+        "lifecyclestage": {"salesqualifiedlead": "Engaged Target"},
+        "hs_lead_status": {"CONNECTED": "Meeting Booked/Connected"},
+    }
+    lead = _normalize_qualified_lead_contact(row, owners, clabels, is_engaged_target=True)
+    assert lead["contact_id"] == "501"
+    assert lead["name"] == "Elena Vance"
+    assert lead["owner"]["name"] == "Kathy Moffatt"
+    assert lead["source"] == "Conference"
+    assert lead["conference"] == "PDAC 2026"
+    assert lead["is_engaged_target"] is True
+    assert lead["is_conference_lead"] is True

@@ -136,6 +136,13 @@ html.dark {
   .hover\:bg-ink\/\[0\.05\]:hover {
     background-color: color-mix(in srgb, var(--ink) 5%, transparent);
   }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
 }
 
 /* Larger default tap targets on the shop-floor tablet layout */
@@ -180,6 +187,10 @@ select {
 .meeting-sheet [data-stage="installation_followup"] { --meeting-row: #fef3c7; --meeting-accent: #b45309; }
 .meeting-sheet [data-stage="two_week_followup"] { --meeting-row: #f3e8ff; --meeting-accent: #7e22ce; }
 .meeting-sheet [data-stage="monthly_followup"] { --meeting-row: #dcfce7; --meeting-accent: #15803d; }
+.meeting-sheet [data-stage="qualified_uncontacted"] { --meeting-row: #ffe4e6; --meeting-accent: #be123c; }
+.meeting-sheet [data-stage="outreach_underway"] { --meeting-row: #fef3c7; --meeting-accent: #b45309; }
+.meeting-sheet [data-stage="deferred_dialogue"] { --meeting-row: #f3e8ff; --meeting-accent: #7e22ce; }
+.meeting-sheet [data-stage="deferred_confirmed"] { --meeting-row: #cffafe; --meeting-accent: #0e7490; }
 .meeting-sheet .pipeline-sheet { font-family: Aptos, Calibri, Arial, sans-serif; }
 .meeting-sheet .pipeline-sheet .sheet-cell { padding: 1px 5px; background: var(--meeting-row, #fff); font-size: 12.5px; line-height: 1.25; vertical-align: middle; border-color: #d0d7de; }
 .meeting-sheet .pipeline-sheet tbody tr:hover .sheet-cell { background: color-mix(in srgb, var(--meeting-row, #fff) 85%, #fff); }

@@ -3,6 +3,12 @@ import AppHeader from '../components/AppHeader.jsx'
 import RepWonDealsModal from '../components/RepWonDealsModal.jsx'
 import StatCard from '../components/StatCard.jsx'
 import TeamRepList from '../components/TeamRepList.jsx'
+import {
+  CloseIcon,
+  SearchIcon,
+  segmentedButtonClass,
+  segmentedTrackClass,
+} from '../components/ToolbarIcons.jsx'
 import { useDashboardData } from '../context/DashboardDataContext.jsx'
 import { isRevenueStage } from '../lib/deals.js'
 import { sumAmountsByCurrency } from '../lib/format.js'
@@ -31,10 +37,18 @@ function compareRows(a, b, sort) {
   }
 }
 
+const TEAM_SORT_OPTIONS = [
+  { key: 'won_revenue_desc', label: 'Won revenue' },
+  { key: 'open_pipeline_desc', label: 'Open pipeline' },
+  { key: 'win_rate_desc', label: 'Win rate' },
+  { key: 'name_asc', label: 'Name A–Z' },
+]
+
 export default function TeamPerformancePage() {
   const { summary, error, loading, refresh } = useDashboardData()
   const deals = summary?.deals ?? []
   const [sort, setSort] = useState('won_revenue_desc')
+  const [query, setQuery] = useState('')
   const [selectedRep, setSelectedRep] = useState(null)
 
   const unassignedCount = deals.filter((deal) => !deal.owner).length
@@ -96,15 +110,18 @@ export default function TeamPerformancePage() {
   }, [deals])
 
   const sortedRows = useMemo(() => {
-    const ranked = rows.slice().sort((a, b) => compareRows(a, b, sort))
+    const needle = query.trim().toLowerCase()
+    const filtered = needle ? rows.filter((row) => row.name.toLowerCase().includes(needle)) : rows
+    const ranked = filtered.slice().sort((a, b) => compareRows(a, b, sort))
     if (sort === 'name_asc') return ranked
     const assigned = ranked.filter((row) => row.id !== 'unassigned')
     const unassigned = ranked.filter((row) => row.id === 'unassigned')
     return [...assigned, ...unassigned]
-  }, [rows, sort])
+  }, [rows, sort, query])
 
   const repCount = rows.filter((row) => row.id !== 'unassigned').length
   const maxWonUsd = Math.max(1, ...rows.map((row) => row.wonRevenueUsd))
+  const hasActiveFilters = query.trim() !== '' || sort !== 'won_revenue_desc'
 
   return (
     <div className="min-h-screen px-6 pb-10">
@@ -117,7 +134,7 @@ export default function TeamPerformancePage() {
           </div>
         )}
 
-        <div className="mb-6 flex flex-wrap gap-3">
+        <div className="mb-4 flex flex-wrap gap-3">
           <StatCard compact label="Reps with Deals" value={repCount} />
           <StatCard
             compact
@@ -127,13 +144,77 @@ export default function TeamPerformancePage() {
           />
         </div>
 
-        <div className="mb-4">
-          <h2 className="text-base font-semibold text-ink">Sales by Rep</h2>
-          <p className="text-xs text-ink-subtle">
-            Won is confirmed-sale stages only (Ready to ship → Completed). Click a row to see those
-            deals. Sort from the column headers.
-          </p>
-        </div>
+        {/* Compact controls bar */}
+        <section
+          aria-label="Team performance controls"
+          className="mb-4 overflow-hidden rounded-xl border border-surface-border bg-surface-raised shadow-panel"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div role="group" aria-label="Sort reps by" className={segmentedTrackClass}>
+                {TEAM_SORT_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    aria-pressed={sort === opt.key}
+                    onClick={() => setSort(opt.key)}
+                    className={segmentedButtonClass(sort === opt.key)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-56">
+                <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+                  <SearchIcon />
+                </span>
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Find a rep…"
+                  aria-label="Search reps"
+                  className="h-8 w-full rounded-lg border border-surface-border bg-surface/60 pl-8 pr-7 text-xs text-ink placeholder:text-ink-subtle transition-colors focus:border-[#007dc5] focus:bg-surface-raised focus:outline-none dark:focus:border-sky-400"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery('')}
+                    aria-label="Clear search"
+                    className="absolute inset-y-0 right-1.5 my-auto inline-flex h-5 w-5 items-center justify-center rounded-md text-ink-subtle transition hover:bg-ink/[0.05] hover:text-ink"
+                  >
+                    <CloseIcon />
+                  </button>
+                )}
+              </div>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('')
+                    setSort('won_revenue_desc')
+                  }}
+                  className="inline-flex h-8 items-center rounded-lg px-2 text-xs font-medium text-[#007dc5] transition hover:bg-[#007dc5]/10 dark:text-sky-300 dark:hover:bg-sky-400/10"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-border/60 bg-surface/60 px-3 py-1.5 text-xs text-ink-subtle">
+            <span>
+              Won counts confirmed-sale stages only (Ready to ship → Completed). Click a rep to inspect deals.
+            </span>
+            <span className="tabular-nums">
+              Showing <span className="font-semibold text-ink">{sortedRows.length}</span> of {rows.length}
+            </span>
+          </div>
+        </section>
 
         <TeamRepList
           rows={sortedRows}

@@ -2,25 +2,49 @@
 // overview / deals / team are the sales pages beside Sales Pipeline.
 
 export const SECTIONS = [
-  { key: 'overview', to: '/sales-overview', label: 'Overview', group: 'sales' },
-  { key: 'deals', to: '/deals', label: 'Deals', group: 'sales' },
-  { key: 'team', to: '/team-performance', label: 'Team', group: 'sales' },
-  { key: 'pipeline', to: '/quarterly', label: 'Sales Pipeline', group: 'sales' },
-  { key: 'post_sale', permission: 'pipeline', to: '/post-sale', label: 'Post-sale Pipeline', group: 'sales' },
-  // Restricted section: only granted by the backend to Craig West, Akash Kapoor,
-  // and Jorge Castaño, and never included in legacy fallback permissions.
-  { key: 'monthly_report', to: '/monthly-report', label: 'Monthly Report', group: 'sales', restricted: true },
-  { key: 'tasks', to: '/tasks', label: 'Tasks', group: 'tasks' },
+  { key: 'overview', to: '/sales-overview', label: 'Overview', group: 'sales', navCluster: 'analytics' },
+  { key: 'deals', to: '/deals', label: 'Deals', group: 'sales', navCluster: 'analytics' },
+  { key: 'team', to: '/team-performance', label: 'Team', group: 'sales', navCluster: 'analytics' },
+  // Restricted executive/commercial sections: granted ONLY to Craig West,
+  // Akash Kapoor, and Jorge Castaño, never included in legacy fallback permissions.
+  {
+    key: 'qualified_opportunities',
+    to: '/qualified-opportunities',
+    label: 'Qualified Opportunities',
+    group: 'sales',
+    navCluster: 'pipelines',
+    restricted: true,
+  },
+  { key: 'pipeline', to: '/quarterly', label: 'Sales Pipeline', group: 'sales', navCluster: 'pipelines' },
+  {
+    key: 'post_sale',
+    to: '/post-sale',
+    label: 'Post-sale Pipeline',
+    group: 'sales',
+    navCluster: 'pipelines',
+    restricted: true,
+  },
+  {
+    key: 'monthly_report',
+    to: '/monthly-report',
+    label: 'Monthly Report',
+    group: 'sales',
+    navCluster: 'reports',
+    restricted: true,
+  },
+  { key: 'tasks', to: '/tasks', label: 'Tasks', group: 'tasks', navCluster: 'reports' },
 ]
 
 const ALL_KEYS = [
   ...new Set(SECTIONS.filter((section) => !section.restricted).map((section) => section.permission ?? section.key)),
 ]
 
+const RESTRICTED_KEYS = new Set(SECTIONS.filter((section) => section.restricted).map((section) => section.key))
+
 // Mirrors backend `monthly_report_allowed_users` so an already-signed-in session
-// for one of the three authorized users sees the tab immediately without needing
-// to sign out first. The backend still enforces this strictly on every request.
-const MONTHLY_REPORT_ALLOWED_USERS = new Set([
+// for one of the three authorized users sees restricted tabs immediately without
+// needing to sign out first. The backend enforces this strictly on every request.
+const EXECUTIVE_ALLOWED_USERS = new Set([
   'craig.west@coldblock.ca',
   'akapoor@coldblock.ca',
   'jcastano@coldblock.ca',
@@ -45,14 +69,14 @@ export function sectionsFromToken(token) {
   if (!token) return []
   const payload = decodePayload(token)
   const sub = typeof payload?.sub === 'string' ? payload.sub.trim().toLowerCase() : ''
-  const isMonthlyUser = MONTHLY_REPORT_ALLOWED_USERS.has(sub)
+  const isExecutive = EXECUTIVE_ALLOWED_USERS.has(sub)
 
   const base =
     payload && Array.isArray(payload.sections) && payload.sections.length > 0
-      ? payload.sections.filter((key) => key !== 'monthly_report')
+      ? payload.sections.filter((key) => !RESTRICTED_KEYS.has(key))
       : ALL_KEYS
 
-  return isMonthlyUser ? [...base, 'monthly_report'] : base
+  return isExecutive ? [...base, ...RESTRICTED_KEYS] : base
 }
 
 export function usernameFromToken(token) {

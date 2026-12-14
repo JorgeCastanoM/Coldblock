@@ -3,9 +3,15 @@ import { Link } from 'react-router-dom'
 import { daysInCurrentStage, stageAgingSeverity } from '../lib/deals.js'
 import { formatCurrency } from '../lib/format.js'
 import StatCard from './StatCard.jsx'
-
-const controlClass =
-  'rounded-lg border border-surface-border bg-surface px-3 py-1.5 text-sm text-ink focus:border-sky-500 focus:outline-none'
+import {
+  CloseIcon,
+  LayersIcon,
+  SearchIcon,
+  SortIcon,
+  segmentedButtonClass,
+  segmentedTrackClass,
+  selectControlClass,
+} from './ToolbarIcons.jsx'
 
 const SORT_OPTIONS = [
   { value: 'days_desc', label: 'Days in stage (high → low)' },
@@ -187,23 +193,58 @@ export default function StalledDeals({
             </p>
           </div>
 
-          <div className="mb-3 flex flex-wrap items-end gap-2">
-            <label className="flex min-w-40 flex-1 flex-col gap-1">
-              <span className="text-[11px] font-medium uppercase tracking-wide text-ink-subtle">Search</span>
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-surface-border/60 bg-surface/60 p-2">
+            <div className="relative w-full sm:w-56 lg:w-64">
+              <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+                <SearchIcon />
+              </span>
               <input
-                type="search"
+                type="text"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Deal, company, or stage"
-                className={controlClass}
+                placeholder="Search deal, company, stage…"
+                aria-label="Search stalled deals"
+                className="h-8 w-full rounded-lg border border-surface-border bg-surface-raised pl-8 pr-7 text-xs text-ink placeholder:text-ink-subtle transition-colors focus:border-[#007dc5] focus:outline-none dark:focus:border-sky-400"
               />
-            </label>
-            <label className="flex min-w-40 flex-col gap-1">
-              <span className="text-[11px] font-medium uppercase tracking-wide text-ink-subtle">Stage</span>
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear search"
+                  className="absolute inset-y-0 right-1.5 my-auto inline-flex h-5 w-5 items-center justify-center rounded-md text-ink-subtle transition hover:bg-ink/[0.05] hover:text-ink"
+                >
+                  <CloseIcon />
+                </button>
+              )}
+            </div>
+
+            <div role="group" aria-label="Stall status" className={segmentedTrackClass}>
+              {[
+                { value: 'all', label: 'All open' },
+                { value: 'stalled', label: 'Stalled' },
+                { value: 'severe', label: 'Severe' },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={severityFilter === opt.value}
+                  onClick={() => setSeverityFilter(opt.value)}
+                  className={segmentedButtonClass(severityFilter === opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative">
+              <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+                <LayersIcon />
+              </span>
               <select
                 value={stageFilter}
                 onChange={(event) => setStageFilter(event.target.value)}
-                className={controlClass}
+                aria-label="Filter by stage"
+                className={selectControlClass(stageFilter !== 'all', true)}
               >
                 <option value="all">All stages</option>
                 {stageOptions.map((stage) => (
@@ -212,29 +253,26 @@ export default function StalledDeals({
                   </option>
                 ))}
               </select>
-            </label>
-            <label className="flex min-w-36 flex-col gap-1">
-              <span className="text-[11px] font-medium uppercase tracking-wide text-ink-subtle">Status</span>
+            </div>
+
+            <div className="relative">
+              <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+                <SortIcon />
+              </span>
               <select
-                value={severityFilter}
-                onChange={(event) => setSeverityFilter(event.target.value)}
-                className={controlClass}
+                value={sort}
+                onChange={(event) => setSort(event.target.value)}
+                aria-label="Sort stalled deals"
+                className={selectControlClass(sort !== 'days_desc', true)}
               >
-                <option value="all">All open</option>
-                <option value="stalled">Stalled only</option>
-                <option value="severe">Severely stalled</option>
-              </select>
-            </label>
-            <label className="flex min-w-44 flex-col gap-1">
-              <span className="text-[11px] font-medium uppercase tracking-wide text-ink-subtle">Sort</span>
-              <select value={sort} onChange={(event) => setSort(event.target.value)} className={controlClass}>
                 {SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
                 ))}
               </select>
-            </label>
+            </div>
+
             {hasFilters && (
               <button
                 type="button"
@@ -244,7 +282,7 @@ export default function StalledDeals({
                   setSeverityFilter('all')
                   setSort('days_desc')
                 }}
-                className="rounded-lg border border-surface-border px-3 py-1.5 text-sm text-ink-muted hover:bg-surface"
+                className="inline-flex h-8 items-center rounded-lg px-2 text-xs font-medium text-[#007dc5] transition hover:bg-[#007dc5]/10 dark:text-sky-300 dark:hover:bg-sky-400/10"
               >
                 Reset
               </button>

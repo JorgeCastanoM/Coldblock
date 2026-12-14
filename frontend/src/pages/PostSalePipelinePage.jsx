@@ -1,6 +1,21 @@
 import { useCallback, useMemo, useState } from 'react'
 import AppHeader from '../components/AppHeader.jsx'
 import PostSaleTable, { compactTotal, sortPostSaleRows } from '../components/PostSaleTable.jsx'
+import {
+  AlertTriangleIcon,
+  CalendarIcon,
+  ChevronDownIcon,
+  CloseIcon,
+  DownloadIcon,
+  NoteIcon,
+  STAGE_CHIP_ACTIVE,
+  SearchIcon,
+  SummaryChartIcon,
+  UserIcon,
+  segmentedButtonClass,
+  segmentedTrackClass,
+  selectControlClass,
+} from '../components/ToolbarIcons.jsx'
 import { useDashboardData } from '../context/DashboardDataContext.jsx'
 import { sumAmountsByCurrency } from '../lib/format.js'
 import {
@@ -17,10 +32,14 @@ import {
   unitsForDeal,
 } from '../lib/postSalePipeline.js'
 
-const controlClass =
-  'rounded-lg border border-surface-border bg-surface px-2 py-1.5 text-[13px] text-ink placeholder:text-ink-subtle focus:border-sky-500 focus:outline-none'
-
 const ALL_STAGE_KEYS = POST_SALE_STAGES.map((stage) => stage.key)
+
+const GROUP_OPTIONS = [
+  { key: 'stage', label: 'Stage' },
+  { key: 'owner', label: 'Sales' },
+  { key: 'onboarding', label: 'Onboarding' },
+  { key: 'none', label: 'Flat' },
+]
 
 function matchesQuery(deal, note, query) {
   if (!query) return true
@@ -76,7 +95,7 @@ function StageMixBar({ rows }) {
     total += 1
   }
   return (
-    <div className="mt-1.5 flex h-1 overflow-hidden rounded-full bg-ink/[0.05]">
+    <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-ink/[0.05]">
       {total > 0 &&
         POST_SALE_STAGES.filter((stage) => byStage.get(stage.key)).map((stage) => (
           <div
@@ -93,20 +112,20 @@ function StageMixBar({ rows }) {
 function SummaryCard({ label, sublabel, rows, badge, active, tone = 'default', pending, onClick }) {
   const total = pending ? { primary: '—', detail: null } : splitTotal(rows)
   const borderStyle = active
-    ? 'border-sky-500 bg-sky-500/[0.06] ring-1 ring-sky-500'
+    ? 'border-[#007dc5] bg-[#007dc5]/[0.06] ring-1 ring-[#007dc5]/40 dark:border-sky-400 dark:bg-sky-400/10 dark:ring-sky-400/40'
     : tone === 'warn'
-      ? 'border-amber-500/40 bg-amber-500/[0.05] hover:bg-amber-500/[0.09]'
-      : 'border-surface-border bg-surface-raised hover:bg-ink/[0.03]'
+      ? 'border-amber-500/40 bg-amber-500/[0.05] hover:border-amber-500/60 hover:bg-amber-500/[0.09]'
+      : 'border-surface-border bg-surface-raised hover:border-slate-400 hover:bg-ink/[0.03] dark:hover:border-slate-600'
 
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`rounded-lg border px-3 py-2 text-left shadow-panel transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${borderStyle}`}
+      className={`rounded-xl border px-3.5 py-2.5 text-left shadow-panel transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${borderStyle}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-sm font-semibold text-ink">
+        <p className="truncate text-xs font-semibold text-ink">
           {label} {sublabel && <span className="font-normal text-ink-subtle">{sublabel}</span>}
         </p>
         {badge && (
@@ -115,7 +134,7 @@ function SummaryCard({ label, sublabel, rows, badge, active, tone = 'default', p
           </span>
         )}
       </div>
-      <p className="mt-0.5 truncate text-lg font-semibold tabular-nums text-ink">
+      <p className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-ink">
         {pending ? '—' : `${rows.length} ${rows.length === 1 ? 'deal' : 'deals'}`}
       </p>
       <p className="truncate text-xs text-ink-subtle" title={total.detail ?? undefined}>
@@ -129,20 +148,27 @@ function SummaryCard({ label, sublabel, rows, badge, active, tone = 'default', p
 
 function StageChip({ stage, count, active, onToggle }) {
   const tone = POST_SALE_TONES[stage.tone]
+  const activeStyle = STAGE_CHIP_ACTIVE[stage.tone] ?? 'border-surface-border bg-surface-raised text-ink'
   return (
     <button
       type="button"
       onClick={onToggle}
       aria-pressed={active}
-      className={`inline-flex items-center gap-2 rounded-full border px-2 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+      className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
         active
-          ? 'border-surface-border bg-surface-raised text-ink shadow-panel'
-          : 'border-surface-border text-ink-subtle hover:text-ink'
+          ? `${activeStyle} shadow-sm`
+          : 'border-surface-border/80 bg-surface-raised/50 text-ink-subtle hover:border-surface-border hover:bg-surface-raised hover:text-ink'
       }`}
     >
-      <span className={`h-2.5 w-2.5 rounded-full ${active ? tone.bar : 'bg-ink/[0.15]'}`} />
-      {stage.label}
-      <span className="tabular-nums text-xs text-ink-subtle">{count}</span>
+      <span className={`h-2 w-2 shrink-0 rounded-full transition-colors ${active ? tone.bar : 'bg-slate-300 dark:bg-slate-600'}`} />
+      <span className="whitespace-nowrap">{stage.label}</span>
+      <span
+        className={`rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${
+          active ? 'bg-ink/[0.05] text-current' : 'text-ink-subtle'
+        }`}
+      >
+        {count}
+      </span>
     </button>
   )
 }
@@ -397,54 +423,276 @@ export default function PostSalePipelinePage() {
 
   const showInitialLoad = loading && !summary
   const hasVisibleStages = nonEmptyStages.some((stage) => stageKeys.has(stage.key))
+  const isAllStagesSelected =
+    stageKeys.size === ALL_STAGE_KEYS.length && ALL_STAGE_KEYS.every((key) => stageKeys.has(key))
+  const hasActiveFilters =
+    closeYear !== 'all' ||
+    focusFilter !== 'all' ||
+    owner !== 'all' ||
+    onboardingOwner !== 'all' ||
+    purchaseType !== 'all' ||
+    query.trim() !== '' ||
+    !isAllStagesSelected
+  const canExport = !exporting && groups.some((group) => group.rows.length > 0)
+
+  const resetFilters = () => {
+    setCloseYear('all')
+    setFocusFilter('all')
+    setOwner('all')
+    setOnboardingOwner('all')
+    setPurchaseType('all')
+    setQuery('')
+    setStageKeys(new Set(ALL_STAGE_KEYS))
+  }
 
   return (
-    <div className="flex h-dvh flex-col overflow-auto px-2 pb-2">
+    <div className="flex h-dvh flex-col overflow-x-hidden overflow-y-auto px-6 pb-3">
       <AppHeader compact title="Post-sale Pipeline" onRefresh={refresh} loading={loading} />
 
       <div className="mx-auto flex min-h-0 w-full flex-1 flex-col">
         {error && (
-          <div className="mb-5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+          <div className="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-700 dark:text-rose-300">
             {error}
           </div>
         )}
 
-        <div className="mb-2 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-ink">Post-sale fulfillment &amp; customer follow-up</h2>
+        {/* Unified compact control bar */}
+        <section
+          aria-label="Post-sale pipeline controls"
+          className="mb-2.5 shrink-0 overflow-hidden rounded-xl border border-surface-border bg-surface-raised shadow-panel"
+        >
+          {/* Row 1: Grouping, Close Year, Alert pills, Summary toggle & Export Excel */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div role="group" aria-label="Group by" className={segmentedTrackClass}>
+                {GROUP_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setGroupBy(opt.key)}
+                    aria-pressed={groupBy === opt.key}
+                    className={segmentedButtonClass(groupBy === opt.key)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+                  <CalendarIcon />
+                </span>
+                <select
+                  aria-label="Purchase year"
+                  value={closeYear}
+                  onChange={(event) => setCloseYear(event.target.value)}
+                  className={selectControlClass(closeYear !== 'all', true)}
+                >
+                  <option value="all">All years</option>
+                  {years.map((y) => (
+                    <option key={y} value={String(y)}>
+                      Closed {y}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {noMeetingRows.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setFocusFilter((prev) => (prev === 'no_meeting' ? 'all' : 'no_meeting'))}
+                  aria-pressed={focusFilter === 'no_meeting'}
+                  title={`${noMeetingRows.length} ${noMeetingRows.length === 1 ? 'customer' : 'customers'} in install/follow-up with no training or meeting logged`}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
+                    focusFilter === 'no_meeting'
+                      ? 'border-amber-500 bg-amber-500/20 text-amber-900 shadow-sm dark:border-amber-400 dark:bg-amber-400/20 dark:text-amber-200'
+                      : 'border-amber-500/40 bg-amber-500/10 text-amber-800 hover:border-amber-500/70 hover:bg-amber-500/15 dark:text-amber-300'
+                  }`}
+                >
+                  <AlertTriangleIcon />
+                  <span className="font-semibold tabular-nums">{noMeetingRows.length} no meeting</span>
+                </button>
+              )}
+
+              {overdueTaskRows.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setFocusFilter((prev) => (prev === 'overdue_tasks' ? 'all' : 'overdue_tasks'))}
+                  aria-pressed={focusFilter === 'overdue_tasks'}
+                  title={`${overdueTaskRows.length} post-sale deals with overdue HubSpot tasks`}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${
+                    focusFilter === 'overdue_tasks'
+                      ? 'border-rose-500 bg-rose-500/20 text-rose-900 shadow-sm dark:border-rose-400 dark:bg-rose-400/20 dark:text-rose-200'
+                      : 'border-rose-500/35 bg-rose-500/10 text-rose-700 hover:border-rose-500/60 hover:bg-rose-500/15 dark:text-rose-300'
+                  }`}
+                >
+                  <AlertTriangleIcon />
+                  <span className="font-semibold tabular-nums">{overdueTaskRows.length} overdue tasks</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSummary((value) => !value)}
+                aria-expanded={showSummary}
+                aria-controls="post-sale-summary"
+                className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                  showSummary
+                    ? 'border-[#007dc5]/45 bg-[#007dc5]/10 text-[#007dc5] dark:border-sky-400/45 dark:bg-sky-400/10 dark:text-sky-300'
+                    : 'border-surface-border bg-surface/60 text-ink-muted hover:bg-ink/[0.04] hover:text-ink'
+                }`}
+              >
+                <SummaryChartIcon />
+                <span>Summary</span>
+                <ChevronDownIcon rotated={showSummary} />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExport}
+                disabled={!canExport}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <DownloadIcon />
+                <span>{exporting ? 'Exporting…' : 'Export Excel'}</span>
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowSummary((value) => !value)}
-              aria-expanded={showSummary}
-              aria-controls="post-sale-summary"
-              className="rounded border border-surface-border px-3 py-1.5 text-xs text-ink-muted hover:text-ink"
-            >
-              {showSummary ? 'Hide summary' : 'Show summary'}
-            </button>
-            <select
-              aria-label="Purchase year"
-              value={closeYear}
-              onChange={(event) => setCloseYear(event.target.value)}
-              className={controlClass}
-            >
-              <option value="all">All years</option>
-              {years.map((y) => (
-                <option key={y} value={String(y)}>
-                  Closed {y}
-                </option>
+
+          {/* Row 2: Stage chips + scoped search & filter dropdowns */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-surface-border/60 bg-surface/60 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {nonEmptyStages.map((stage) => (
+                <StageChip
+                  key={stage.key}
+                  stage={stage}
+                  count={stageCounts.get(stage.key) ?? 0}
+                  active={stageKeys.has(stage.key)}
+                  onToggle={() => toggleStage(stage.key)}
+                />
               ))}
-            </select>
+            </div>
+
+            <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+              <div className="relative w-full sm:w-56 lg:w-64">
+                <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+                  <SearchIcon />
+                </span>
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search account, contact, unit, notes…"
+                  aria-label="Search post-sale deals"
+                  className="h-8 w-full rounded-lg border border-surface-border bg-surface-raised pl-8 pr-7 text-xs text-ink placeholder:text-ink-subtle transition-colors focus:border-[#007dc5] focus:outline-none dark:focus:border-sky-400"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery('')}
+                    aria-label="Clear search"
+                    className="absolute inset-y-0 right-1.5 my-auto inline-flex h-5 w-5 items-center justify-center rounded-md text-ink-subtle transition hover:bg-ink/[0.05] hover:text-ink"
+                  >
+                    <CloseIcon />
+                  </button>
+                )}
+              </div>
+
+              <select
+                aria-label="Focus filter"
+                value={focusFilter}
+                onChange={(event) => setFocusFilter(event.target.value)}
+                className={selectControlClass(focusFilter !== 'all')}
+              >
+                <option value="all">All post-sale</option>
+                <option value="attention">Needs attention</option>
+                <option value="no_meeting">No meeting / training yet</option>
+                <option value="overdue_tasks">Overdue tasks</option>
+                <option value="trials">90-Day Trials</option>
+                <option value="unassigned_onboarding">Unassigned onboarding</option>
+              </select>
+
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-ink-subtle">
+                  <UserIcon />
+                </span>
+                <select
+                  value={owner}
+                  onChange={(event) => setOwner(event.target.value)}
+                  className={selectControlClass(owner !== 'all', true)}
+                  aria-label="Sales owner"
+                >
+                  <option value="all">All sales owners</option>
+                  {owners.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <select
+                value={onboardingOwner}
+                onChange={(event) => setOnboardingOwner(event.target.value)}
+                className={selectControlClass(onboardingOwner !== 'all')}
+                aria-label="Onboarding owner"
+              >
+                <option value="all">All onboarding</option>
+                <option value="unassigned">Unassigned onboarding</option>
+                {onboardingOwners.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+
+              {purchaseTypes.length > 0 && (
+                <select
+                  value={purchaseType}
+                  onChange={(event) => setPurchaseType(event.target.value)}
+                  className={selectControlClass(purchaseType !== 'all')}
+                  aria-label="Transaction type"
+                >
+                  <option value="all">All types</option>
+                  {purchaseTypes.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="inline-flex h-8 items-center rounded-lg px-2 text-xs font-medium text-[#007dc5] transition hover:bg-[#007dc5]/10 dark:text-sky-300 dark:hover:bg-sky-400/10"
+                >
+                  Reset
+                </button>
+              )}
+
+              <span
+                title="Post-sale notes are saved separately in this browser and included in Excel exports."
+                className="hidden items-center gap-1 whitespace-nowrap pl-1 text-[11px] text-ink-subtle 2xl:inline-flex"
+              >
+                <NoteIcon />
+                <span>
+                  {noteCount > 0 ? `${noteCount} local ${noteCount === 1 ? 'note' : 'notes'}` : 'Local notes'}
+                </span>
+              </span>
+            </div>
           </div>
-        </div>
+        </section>
 
         <div id="post-sale-summary" hidden={!showSummary} className="shrink-0">
-          <div className="mb-2 grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="mb-2.5 grid shrink-0 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
             <SummaryCard
               label="All active"
               rows={baseStageRows}
-              active={focusFilter === 'all' && stageKeys.size === ALL_STAGE_KEYS.length}
+              active={focusFilter === 'all' && isAllStagesSelected}
               pending={showInitialLoad}
               onClick={() => {
                 setFocusFilter('all')
@@ -501,166 +749,11 @@ export default function PostSalePipelinePage() {
           </div>
         </div>
 
-        {(noMeetingRows.length > 0 || overdueTaskRows.length > 0) && (
-          <div
-            className={`mb-2 flex w-full shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs ${
-              focusFilter === 'no_meeting' || focusFilter === 'overdue_tasks'
-                ? 'border-amber-500 bg-amber-500/15'
-                : 'border-amber-500/30 bg-amber-500/10'
-            }`}
-          >
-            <span className="text-amber-800 dark:text-amber-300">
-              {noMeetingRows.length > 0 && (
-                <>
-                  <span className="font-semibold">
-                    {noMeetingRows.length} {noMeetingRows.length === 1 ? 'customer' : 'customers'}
-                  </span>{' '}
-                  in install/follow-up with no training or meeting logged
-                </>
-              )}
-              {noMeetingRows.length > 0 && overdueTaskRows.length > 0 && ' · '}
-              {overdueTaskRows.length > 0 && (
-                <>
-                  <span className="font-semibold">{overdueTaskRows.length}</span> with overdue HubSpot tasks
-                </>
-              )}
-            </span>
-            <div className="flex flex-wrap items-center gap-3">
-              {noMeetingRows.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setFocusFilter((prev) => (prev === 'no_meeting' ? 'all' : 'no_meeting'))}
-                  className="text-xs font-medium text-amber-800 underline dark:text-amber-300"
-                >
-                  {focusFilter === 'no_meeting' ? 'Show all' : 'Filter no-meeting'}
-                </button>
-              )}
-              {overdueTaskRows.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setFocusFilter((prev) => (prev === 'overdue_tasks' ? 'all' : 'overdue_tasks'))}
-                  className="text-xs font-medium text-amber-800 underline dark:text-amber-300"
-                >
-                  {focusFilter === 'overdue_tasks' ? 'Show all' : 'Filter overdue tasks'}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2">
-          {nonEmptyStages.map((stage) => (
-            <StageChip
-              key={stage.key}
-              stage={stage}
-              count={stageCounts.get(stage.key) ?? 0}
-              active={stageKeys.has(stage.key)}
-              onToggle={() => toggleStage(stage.key)}
-            />
-          ))}
-        </div>
-
-        <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2">
-          <select
-            aria-label="Group by"
-            value={groupBy}
-            onChange={(event) => setGroupBy(event.target.value)}
-            className={controlClass}
-          >
-            <option value="stage">Group by Stage</option>
-            <option value="owner">Group by Sales Owner</option>
-            <option value="onboarding">Group by Onboarding</option>
-            <option value="none">Flat list</option>
-          </select>
-
-          <select
-            aria-label="Focus filter"
-            value={focusFilter}
-            onChange={(event) => setFocusFilter(event.target.value)}
-            className={controlClass}
-          >
-            <option value="all">All post-sale</option>
-            <option value="attention">Needs attention</option>
-            <option value="no_meeting">No meeting / training yet</option>
-            <option value="overdue_tasks">Overdue tasks</option>
-            <option value="trials">90-Day Trials</option>
-            <option value="unassigned_onboarding">Unassigned onboarding</option>
-          </select>
-
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search account, contact, email, unit, country, next step, notes…"
-            className={`${controlClass} min-w-[14rem] flex-1`}
-            aria-label="Search post-sale deals"
-          />
-
-          <select
-            value={owner}
-            onChange={(event) => setOwner(event.target.value)}
-            className={controlClass}
-            aria-label="Sales owner"
-          >
-            <option value="all">All sales owners</option>
-            {owners.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={onboardingOwner}
-            onChange={(event) => setOnboardingOwner(event.target.value)}
-            className={controlClass}
-            aria-label="Onboarding owner"
-          >
-            <option value="all">All onboarding</option>
-            <option value="unassigned">Unassigned onboarding</option>
-            {onboardingOwners.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-
-          {purchaseTypes.length > 0 && (
-            <select
-              value={purchaseType}
-              onChange={(event) => setPurchaseType(event.target.value)}
-              className={controlClass}
-              aria-label="Transaction type"
-            >
-              <option value="all">All types</option>
-              {purchaseTypes.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <button
-            type="button"
-            onClick={handleExport}
-            disabled={exporting || groups.every((group) => group.rows.length === 0)}
-            className="rounded-lg border border-surface-border bg-surface-raised px-3 py-1.5 text-xs font-medium text-ink transition hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {exporting ? 'Exporting…' : 'Export Excel'}
-          </button>
-        </div>
-
         {exportError && (
           <p role="alert" className="mb-2 text-[13px] text-rose-600 dark:text-rose-400">
             {exportError}
           </p>
         )}
-
-        <p className="mb-2 text-xs text-ink-subtle">
-          Post-sale notes are saved separately in this browser
-          {noteCount > 0 && ` (${noteCount} ${noteCount === 1 ? 'note' : 'notes'})`} · Included in Excel exports.
-        </p>
 
         {showInitialLoad ? (
           <div className="flex min-h-[16rem] items-center justify-center rounded-xl border border-surface-border bg-surface-raised text-sm text-ink-subtle">

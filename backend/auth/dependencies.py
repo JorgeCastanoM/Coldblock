@@ -31,6 +31,10 @@ def require_monthly_report_access(claims: dict = Depends(verify_token_claims)) -
     if not is_monthly_report_user(username):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Monthly report access is restricted to authorized users.",
+            detail="Access is restricted to authorized executive users.",
         )
     return username
+
+
+is_executive_user = is_monthly_report_user
+require_executive_access = require_monthly_report_access

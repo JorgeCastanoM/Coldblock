@@ -60,4 +60,9 @@ export async function getMonthlyReport(month) {
   return response.data
 }
 
+export async function getQualifiedLeads() {
+  const response = await client.get('/dashboard/qualified-leads')
+  return response.data
+}
+
 export default client

@@ -8,6 +8,7 @@ import { ThemeProvider } from './context/ThemeContext.jsx'
 import DealsPage from './pages/DealsPage.jsx'
 import MonthlyReportPage from './pages/MonthlyReportPage.jsx'
 import PostSalePipelinePage from './pages/PostSalePipelinePage.jsx'
+import QualifiedOpportunitiesPage from './pages/QualifiedOpportunitiesPage.jsx'
 import QuarterlyReviewPage from './pages/QuarterlyReviewPage.jsx'
 import SalesOverviewPage from './pages/SalesOverviewPage.jsx'
 import TaskReportPage from './pages/TaskReportPage.jsx'
@@ -49,8 +50,12 @@ function Shell() {
         <Route path="/deals" element={<Allow section="deals"><DealsPage /></Allow>} />
         <Route path="/sales-overview" element={<Allow section="overview"><SalesOverviewPage /></Allow>} />
         <Route path="/team-performance" element={<Allow section="team"><TeamPerformancePage /></Allow>} />
+        <Route
+          path="/qualified-opportunities"
+          element={<Allow section="qualified_opportunities"><QualifiedOpportunitiesPage /></Allow>}
+        />
         <Route path="/quarterly" element={<Allow section="pipeline"><QuarterlyReviewPage /></Allow>} />
-        <Route path="/post-sale" element={<Allow section="pipeline"><PostSalePipelinePage /></Allow>} />
+        <Route path="/post-sale" element={<Allow section="post_sale"><PostSalePipelinePage /></Allow>} />
         <Route path="/monthly-report" element={<Allow section="monthly_report"><MonthlyReportPage /></Allow>} />
         <Route element={<TasksSection />}>
           <Route path="/tasks" element={<Allow section="tasks"><TasksPage /></Allow>} />
